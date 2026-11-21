@@ -38,6 +38,10 @@ line waiting for it, and the agent then removes them.
     starting a scenario kept fog memory for its original teams after remapping them.
 66.1 **MANUAL**: run `make test`; the scenario save round-trip and stale-save tolerance are
     covered. Then load the newest saved game again and check it opens.
+67. Enemy heroes should move to attack you when you come into their zone of control, even
+    when your army is stronger; standing close outside the zone still leaves them idle.
+67.1 **MANUAL**: run `make test`; the weaker-side response is covered by a unit test. Then
+    walk a hero next to an enemy and check it comes to attack instead of holding back.
 
 ## TBD
 

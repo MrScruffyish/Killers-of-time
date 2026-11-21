@@ -5,6 +5,7 @@
 #include "ai/AiFactory.h"
 #include "ai/AiView.h"
 #include "core/content/ContentRegistry.h"
+#include "core/rules/HeroRules.h"
 #include "core/rules/Victory.h"
 #include "net/Protocol.h"
 #include "server/GameSession.h"
@@ -130,6 +131,33 @@ private slots:
             for (const core::Town& t : s->state().towns()) buildings += t.owner == p.id ? int(t.buildings.size()) : 0;
             QVERIFY2(buildings >= 2 || core::isEliminated(s->state(), p.id), qPrintable(p.aiProfile));
         }
+    }
+
+    // An enemy hero in our zone of control is answered even when it is much
+    // stronger; farther away the AI still avoids a stronger army.
+    void zoneOfControlIsAnsweredEvenByTheWeakerSide() {
+        core::GameState gs;
+        gs.setMap(core::GameMap(20, 20, T("grass")));
+        const core::PlayerId bot = gs.addPlayer("Bot", gs.newTeam(), core::Player::Controller::Ai, RC("humans"), "#00ff00");
+        const core::PlayerId ann = gs.addPlayer("Ann", gs.newTeam(), core::Player::Controller::Human, RC("humans"), "#ff0000");
+        const core::HeroId weak = core::createHero(gs, reg, bot, "Weak", C("wizard"), {5, 5});
+        const core::HeroId strong = core::createHero(gs, reg, ann, "Strong", C("wizard"), {6, 5});
+        gs.army(gs.hero(weak)->army)->addUnits(U("pikeman"), 2, 10);
+        gs.army(gs.hero(strong)->army)->addUnits(U("pikeman"), 60, 10);
+
+        auto ai = ai::createAi("simple", 1);
+        ai->beginTurn(gs, reg, bot);
+        net::Message move;
+        for (int i = 0; i < 20; ++i) {
+            const net::Message cmd = ai->nextCommand(gs, reg, bot);
+            if (cmd.type == net::msg::moveHero) { move = cmd; break; }
+            ai->commandDone(cmd, true);
+            if (cmd.type == net::msg::endTurn) break;
+        }
+        QCOMPARE(move.type, net::msg::moveHero);
+        QCOMPARE(move.body.value("hero").toInt(), int(weak.value()));
+        QCOMPARE(move.body.value("x").toInt(), 6);
+        QCOMPARE(move.body.value("y").toInt(), 5);
     }
 
     // On most island maps the AIs take to the sea once their island is done (a map

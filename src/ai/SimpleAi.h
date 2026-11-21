@@ -19,7 +19,8 @@ namespace kot::ai {
 //     left on their island buy a boat at a shipyard and sail to other shores):
 //     value / distance over defending a threatened town, picking up reinforcements,
 //     enemy and neutral things it can take (towns, mines, artifacts, treasures,
-//     dwellings, weaker armies; never into a clearly stronger army) and exploring.
+//     dwellings, weaker armies; never into a clearly stronger army — except a hostile
+//     hero inside our own zone of control, which is answered whatever its size) and exploring.
 //     A hero within a day's reach of a stronger enemy hero goes home instead and
 //     keeps away from him; an enemy town's secret garrison is guessed from its size
 //     and walls; where a hero was lost the AI only comes back much stronger,

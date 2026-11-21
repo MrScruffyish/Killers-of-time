@@ -461,6 +461,15 @@ net::Message SimpleAi::heroMove(const GameState& state, const ContentRegistry& c
 
     QSet<ArmyId> garrisons;
     for (const Town& t : state.towns()) garrisons.insert(t.garrison);
+    // Inside a strong army's zone of control it would attack us; a stronger hero
+    // reaches further. The same radius says when an enemy has come close enough
+    // to us that we should answer it instead of shying away.
+    const int zone = zoneOfControlRadius(hero, content);
+    QSet<ArmyId> challengers;  // hostile heroes in our zone: attack even if they are stronger
+    for (const Army& a : state.armies())
+        if (a.hasHero() && a.totalUnits() > 0 && !garrisons.contains(a.id) && view.visible(a.pos) &&
+            state.isHostile(a.owner, me) && distance(a.pos, army->pos) <= zone)
+            challengers.insert(a.id);
     // Where a hero of ours was lost: only come back clearly stronger.
     const auto lostThere = [&](Pos p) { return m_lostAt.contains(p) && myStrength < 1.6 * m_lostAt.value(p); };
     QSet<Pos> hostile;  // targets that mean a fight
@@ -472,17 +481,14 @@ net::Message SimpleAi::heroMove(const GameState& state, const ContentRegistry& c
         if (garrisons.contains(a.id) || !view.visible(a.pos) || !state.isHostile(a.owner, me)) continue;
         const double theirs = armyStrength(state, content, a);
         const double margin = a.hasHero() ? m_p.attackMargin : m_p.attackMargin + 0.2;
-        if (myStrength > margin * theirs && army->totalUnits() > 0 && !lostThere(a.pos)) {
+        if ((myStrength > margin * theirs || challengers.contains(a.id)) && army->totalUnits() > 0 && !lostThere(a.pos)) {
             add(a.pos, (a.hasHero() ? 80 : 30) * m_p.armyValue);
             hostile.insert(a.pos);
-        } else if (theirs > myStrength) {
+        } else if (theirs > myStrength && !challengers.contains(a.id)) {
             dangers.append(&a);
             if (a.hasHero() && theirs > 1.2 * myStrength) hunters.append(&a);
         }
     }
-    // Inside a strong army's zone of control it would attack us; a stronger hero
-    // reaches further.
-    const int zone = zoneOfControlRadius(hero, content);
     const auto risky = [&](Pos p) {
         for (const Army* d : dangers)
             if (distance(d->pos, p) <= zone) return true;
