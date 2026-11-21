@@ -376,6 +376,8 @@ private slots:
         const QDir dir(QDir(KOT_DATA_DIR).filePath("scenarios"));
         const QFileInfoList files = dir.entryInfoList({"*.json"}, QDir::Files);
         QVERIFY(!files.isEmpty());
+        const BuildingTypeId palace = reg.buildingId(QStringLiteral("palace"));
+        QVERIFY(palace.isValid());
         for (const QFileInfo& f : files) {
             Scenario s;
             QStringList errors;
@@ -390,7 +392,7 @@ private slots:
             for (const PlayerId id : ids) {
                 int palaces = 0;
                 for (const Town& t : gs.towns())
-                    if (t.owner == id && t.buildings.contains(B("palace"))) ++palaces;
+                    if (t.owner == id && t.buildings.contains(palace)) ++palaces;
                 QVERIFY2(palaces == 1, qPrintable(f.fileName() + ": capital has no Palace"));
             }
         }

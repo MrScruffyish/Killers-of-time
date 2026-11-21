@@ -137,13 +137,13 @@ private slots:
     // stronger; farther away the AI still avoids a stronger army.
     void zoneOfControlIsAnsweredEvenByTheWeakerSide() {
         core::GameState gs;
-        gs.setMap(core::GameMap(20, 20, T("grass")));
-        const core::PlayerId bot = gs.addPlayer("Bot", gs.newTeam(), core::Player::Controller::Ai, RC("humans"), "#00ff00");
-        const core::PlayerId ann = gs.addPlayer("Ann", gs.newTeam(), core::Player::Controller::Human, RC("humans"), "#ff0000");
-        const core::HeroId weak = core::createHero(gs, reg, bot, "Weak", C("wizard"), {5, 5});
-        const core::HeroId strong = core::createHero(gs, reg, ann, "Strong", C("wizard"), {6, 5});
-        gs.army(gs.hero(weak)->army)->addUnits(U("pikeman"), 2, 10);
-        gs.army(gs.hero(strong)->army)->addUnits(U("pikeman"), 60, 10);
+        gs.setMap(core::GameMap(20, 20, core::T("grass")));
+        const core::PlayerId bot = gs.addPlayer("Bot", gs.newTeam(), core::Player::Controller::Ai, core::RC("humans"), "#00ff00");
+        const core::PlayerId ann = gs.addPlayer("Ann", gs.newTeam(), core::Player::Controller::Human, core::RC("humans"), "#ff0000");
+        const core::HeroId weak = core::createHero(gs, reg, bot, "Weak", core::C("wizard"), {5, 5});
+        const core::HeroId strong = core::createHero(gs, reg, ann, "Strong", core::C("wizard"), {6, 5});
+        gs.army(gs.hero(weak)->army)->addUnits(core::U("pikeman"), 2, 10);
+        gs.army(gs.hero(strong)->army)->addUnits(core::U("pikeman"), 60, 10);
 
         auto ai = ai::createAi("simple", 1);
         ai->beginTurn(gs, reg, bot);
