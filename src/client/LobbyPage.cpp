@@ -116,6 +116,7 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     m_modeMap->setChecked(true);
     connect(m_modeMap, &QPushButton::clicked, this, [this](bool on) {
         if (!on) return;
+        applyModeVisibility(false);  // hide the campaign picker now, don't wait for the server
         m_client->setSettings({{"scenario", m_scenario->currentData().toString()}, {"campaign", QString()}});
     });
     connect(m_modeCampaign, &QPushButton::clicked, this, [this](bool on) {
@@ -125,6 +126,7 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
             makeMap(true);
             return;
         }
+        applyModeVisibility(true);  // hide the map setup now, don't wait for the server
         if (!id.isEmpty()) m_client->setSettings({{"campaign", id}});
     });
 
@@ -161,6 +163,7 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
             makeMap(true);
             return;
         }
+        applyModeVisibility(true);
         if (!id.isEmpty()) m_client->setSettings({{"campaign", id}});
     });
 
@@ -391,6 +394,17 @@ void LobbyPage::setHotSeatSetup(bool on) {
     m_defaultOpponentAdded = false;  // this is a new connection; set the lobby up once
 }
 
+void LobbyPage::applyModeVisibility(bool campaign) {
+    // A campaign has no map or slot settings to show: the pickers, rules, slots and
+    // map-generation button are all hidden. Only the campaign and Start remain.
+    m_mapHolder->setVisible(!campaign);
+    m_slotHolder->setVisible(!campaign);
+    m_setupRows->setVisible(!campaign);
+    m_campaignHolder->setVisible(campaign);
+    m_makeMap->setVisible(!campaign);
+    m_load->setVisible(!campaign);
+}
+
 void LobbyPage::rebuild() {
     // Most games are one human against the computer: a host alone in a new lobby
     // gets one AI opponent (once; it can be changed or removed like any slot).
@@ -531,14 +545,7 @@ void LobbyPage::rebuild() {
     m_makeMap->setEnabled(host && !campaign);
     m_start->setToolTip(host ? QString() : tr("Only the host can start the game"));
 
-    // A campaign has no map or slot settings to show: the pickers, rules, slots and
-    // map-generation button are all hidden. Only the campaign and Start remain.
-    m_mapHolder->setVisible(!campaign);
-    m_slotHolder->setVisible(!campaign);
-    m_setupRows->setVisible(!campaign);
-    m_campaignHolder->setVisible(campaign);
-    m_makeMap->setVisible(!campaign);
-    m_load->setVisible(!campaign);
+    applyModeVisibility(campaign);
 
     // Slot table: rebuilt from scratch every time.
     delete m_slotHolder->layout();

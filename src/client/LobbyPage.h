@@ -39,6 +39,8 @@ private slots:
 
 private:
     void makeMap(bool campaignTab);
+    // Apply map/campaign visibility immediately; the lobby reply only reconciles it.
+    void applyModeVisibility(bool campaign);
 
     net::LobbyClient* m_client;
     const core::ContentRegistry* m_content;

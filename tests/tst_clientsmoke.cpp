@@ -276,6 +276,49 @@ private slots:
         QVERIFY(!campaignChoice->isChecked());
     }
 
+    // Switching mode hides the other setup at once, without waiting for the server
+    // round trip that resizes the seats / sends the campaign and scenario lists.
+    void switchingModeHidesTheOtherSetupImmediately() {
+        server::GameServer server({"humans"}, {"passive"});
+        server.setContent(&reg);
+        QVERIFY(server.start(0));
+
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.connectToServer(QStringLiteral("127.0.0.1"), server.port(), "Ann", {}, false, false, false, true);
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("lobby"), 5000);
+        LobbyPage* lobby = w.lobbyPage();
+
+        auto* scenario = lobby->findChild<QComboBox*>(QStringLiteral("scenario"));
+        auto* mapSize = lobby->findChild<QComboBox*>(QStringLiteral("mapSize"));
+        auto* mapChoice = lobby->findChild<QPushButton*>(QStringLiteral("gameModeMap"));
+        auto* campaignChoice = lobby->findChild<QPushButton*>(QStringLiteral("gameModeCampaign"));
+        auto* choice = lobby->findChild<QComboBox*>(QStringLiteral("campaignChoice"));
+        QVERIFY(scenario && mapSize && mapChoice && campaignChoice && choice);
+        QVERIFY(scenario->isVisible());
+        QVERIFY(mapSize->isVisible());
+
+        choice->setCurrentIndex(choice->findData(QStringLiteral("intrinsic-1")));
+        campaignChoice->click();  // synchronous: no event loop, so no lobby reply yet
+
+        QVERIFY(!scenario->isVisible());
+        QVERIFY(!mapSize->isVisible());
+        QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("difficulty"))->isVisible());
+        QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("makeMapButton"))->isVisible());
+        QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("loadButton"))->isVisible());
+        QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("kind0"))->isVisible());
+        QVERIFY(choice->isVisible());
+        QVERIFY(campaignChoice->isChecked() && !mapChoice->isChecked());
+
+        // Back to a map: the ordinary setup returns immediately too.
+        mapChoice->click();
+        QVERIFY(scenario->isVisible());
+        QVERIFY(mapSize->isVisible());
+        QVERIFY(!choice->isVisible());
+        QVERIFY(mapChoice->isChecked() && !campaignChoice->isChecked());
+    }
+
     // Hot seat and network games keep the map-based lobby: no campaign choice there.
     void onlySoloGamesOfferCampaigns() {
         server::GameServer server({"humans"}, {"passive"});
