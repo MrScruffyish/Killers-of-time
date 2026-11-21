@@ -153,7 +153,7 @@ private slots:
         const TownId own = gs.addTown("Home", RC("humans"), {5, 5}, p1);
         const QJsonObject town = find(view(p1)["towns"].toArray(), own.value());
         QVERIFY(!town.isEmpty());
-        QVERIFY(!hasId(town["buildOptions"].toArray(), B("palace").value()));
+        QVERIFY(!hasId(town["buildOptions"].toArray(), B("palace").index()));
     }
 
     void teammatesSeeEachOtherInFull() {
