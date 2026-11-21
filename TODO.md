@@ -48,6 +48,11 @@ line waiting for it, and the agent then removes them.
     buildings so developing towns is the main way to grow an economy.
 68.1 **MANUAL**: run `make test`; mine income and the new town upgrades are covered by unit
     tests. Then replay Codex chapter 1 and check that towns, not mines, drive your income.
+69. Capitals should earn extra gold. Give each player's first town a Palace: a grant-only
+    building with an income effect, so the bonus shows up in the town screen and is earned
+    by whoever holds the capital, not bought in ordinary towns.
+69.1 **MANUAL**: run `make test`; the Palace grant, its income, and its absence from the build
+    list are covered by unit tests. Then check the capital town screen shows the extra income.
 
 ## TBD
 

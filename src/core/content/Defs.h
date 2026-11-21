@@ -224,6 +224,7 @@ struct BuildingDef {
     QList<BuildingTypeId> requiredBuildings;
     QList<BuildingTypeId> excludes;
     BuildingTypeId upgradeOf;  // invalid: not an upgrade
+    bool grantOnly = false;    // given by the game (a capital's Palace), never bought in a town
     QList<BuildingEffect> effects;
 
     bool fitsRace(RaceId townRace) const { return !race.isValid() || race == townRace; }

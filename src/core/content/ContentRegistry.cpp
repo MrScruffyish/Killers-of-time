@@ -471,6 +471,7 @@ void ContentRegistry::loadBuildings(const QString& dir, QStringList& errors) {
             d.upgradeOf = buildingId(up);
             if (!d.upgradeOf.isValid()) r.addError(QStringLiteral("upgradeOf unknown building '%1'").arg(up));
         }
+        d.grantOnly = r.optionalBool(QStringLiteral("grantOnly"), false);
         const QJsonArray effects =
             r.has(QStringLiteral("effects")) ? r.requireArray(QStringLiteral("effects")) : QJsonArray();
         r.finish();

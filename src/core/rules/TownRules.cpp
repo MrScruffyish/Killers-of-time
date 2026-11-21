@@ -70,6 +70,7 @@ QString whyCannotBuild(const GameState& state, const ContentRegistry& content, T
     if (!b) return QStringLiteral("unknown building %1").arg(buildingId.index());
     if (!b->fitsRace(town->race))
         return QStringLiteral("%1 cannot be built in a %2 town").arg(b->name, content.race(town->race).name);
+    if (b->grantOnly) return QStringLiteral("%1 is granted, not built").arg(b->name);
     if (town->buildings.contains(buildingId)) return QStringLiteral("already built");
     for (const BuildingEffect& e : b->effects)
         if (e.type == BuildingEffect::Type::Shipyard && !coastalAt(state, content, town->pos))
@@ -268,6 +269,19 @@ ResourceAmounts buildingIncome(const Town& town, const ContentRegistry& content)
         }
     }
     return income;
+}
+
+void grantCapitalBuildings(GameState& state, const ContentRegistry& content) {
+    const BuildingTypeId palace = content.buildingId(QStringLiteral("palace"));
+    const BuildingDef* def = content.building(palace);
+    if (!def || !def->grantOnly) return;
+    QSet<PlayerId> hasCapital;
+    for (Town& town : state.towns()) {
+        if (!town.owner.isValid() || hasCapital.contains(town.owner)) continue;
+        hasCapital.insert(town.owner);
+        if (!def->fitsRace(town.race) || town.buildings.contains(palace)) continue;
+        town.buildings.append(palace);
+    }
 }
 
 }  // namespace kot::core

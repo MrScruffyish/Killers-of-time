@@ -371,6 +371,31 @@ private slots:
         }
     }
 
+    // A shipped scenario's capital starts with the Palace, whoever takes that seat.
+    void builtInCapitalsHaveAPalace() {
+        const QDir dir(QDir(KOT_DATA_DIR).filePath("scenarios"));
+        const QFileInfoList files = dir.entryInfoList({"*.json"}, QDir::Files);
+        QVERIFY(!files.isEmpty());
+        for (const QFileInfo& f : files) {
+            Scenario s;
+            QStringList errors;
+            QVERIFY2(loadScenario(f.filePath(), reg, &s, &errors), qPrintable(errors.join("\n")));
+            GameSetupParams params;
+            for (int i = 0; i < s.info.races.size(); ++i)
+                params.players.append({QString("P%1").arg(i), false, {}, s.info.races[i], i + 1, "#ff0000"});
+            GameState gs;
+            QList<PlayerId> ids;
+            QString error;
+            QVERIFY2(startScenario(s, reg, params, &gs, &ids, &error), qPrintable(error));
+            for (const PlayerId id : ids) {
+                int palaces = 0;
+                for (const Town& t : gs.towns())
+                    if (t.owner == id && t.buildings.contains(B("palace"))) ++palaces;
+                QVERIFY2(palaces == 1, qPrintable(f.fileName() + ": capital has no Palace"));
+            }
+        }
+    }
+
     void builtInGoalScenariosLoad() {
         struct Case {
             const char* id;

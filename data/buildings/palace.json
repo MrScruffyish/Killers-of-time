@@ -1,0 +1,12 @@
+{
+  "id": "palace",
+  "name": "Palace",
+  "grantOnly": true,
+  "effects": [
+    {
+      "type": "income",
+      "resource": "gold",
+      "amount": 500
+    }
+  ]
+}

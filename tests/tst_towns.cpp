@@ -84,6 +84,22 @@ private slots:
         QVERIFY(developed >= base + 2500);
     }
 
+    // A capital's Palace pays gold like any other building, but cannot be bought.
+    void capitalPalacePaysExtra() {
+        const BuildingDef* palace = reg.building(B("palace"));
+        QVERIFY(palace);
+        QVERIFY(palace->grantOnly);
+        const int base = dailyIncome(gs, reg, p1).value(R("gold"));
+        grantCapitalBuildings(gs, reg);
+        QVERIFY(t().buildings.contains(B("palace")));
+        QCOMPARE(dailyIncome(gs, reg, p1).value(R("gold")), base + 500);
+        QVERIFY(buildBuilding(gs, reg, town, B("palace"), p1).error.contains("granted"));
+        const TownId second = gs.addTown("Second", RC("humans"), {5, 5}, p1);
+        grantCapitalBuildings(gs, reg);
+        QVERIFY(!gs.town(second)->buildings.contains(B("palace")));
+        QCOMPARE(int(gs.town(town)->buildings.count(B("palace"))), 1);
+    }
+
     void prerequisitesAreEnforced() {
         const ActionResult r = build("archery_range");
         QVERIFY(!r.ok);

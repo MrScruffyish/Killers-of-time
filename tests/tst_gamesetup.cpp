@@ -216,6 +216,22 @@ private slots:
         QVERIFY(goldMines > 0);
     }
 
+    // Each player's first town is his capital and starts with the Palace.
+    void capitalsStartWithAPalace() {
+        GameState gs;
+        QList<PlayerId> ids;
+        QVERIFY(createGame(reg, params(), &gs, &ids));
+        const BuildingTypeId palace = B("palace");
+        for (const PlayerId id : ids) {
+            int palaces = 0;
+            for (const Town& t : gs.towns())
+                if (t.owner == id && t.buildings.contains(palace)) ++palaces;
+            QCOMPARE(palaces, 1);
+        }
+        const Town& first = gs.towns().first();
+        QVERIFY(first.buildings.contains(palace));
+    }
+
     void everyTeamHasExploredItsSurroundings() {
         GameState gs;
         QList<PlayerId> ids;

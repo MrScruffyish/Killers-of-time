@@ -56,6 +56,7 @@ void startTurn(GameState& state, const ContentRegistry& content, PlayerId player
 }
 
 void beginGame(GameState& state, const ContentRegistry& content) {
+    grantCapitalBuildings(state, content);
     state.setCurrentIndex(0);
     tellStory(state, content);  // day 1's events
     startTurn(state, content, state.currentPlayer());

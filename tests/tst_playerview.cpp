@@ -149,6 +149,13 @@ private slots:
         QVERIFY(!hasId(v["armies"].toArray(), gs.town(town2)->garrison.value()));  // garrison is secret
     }
 
+    void grantOnlyPalaceIsNotOfferedForBuilding() {
+        const TownId own = gs.addTown("Home", RC("humans"), {5, 5}, p1);
+        const QJsonObject town = find(view(p1)["towns"].toArray(), own.value());
+        QVERIFY(!town.isEmpty());
+        QVERIFY(!hasId(town["buildOptions"].toArray(), B("palace").value()));
+    }
+
     void teammatesSeeEachOtherInFull() {
         const PlayerId ally = gs.addPlayer("C", gs.player(p1)->team, Player::Controller::Ai, RC("humans"), "#00ff00");
         const HeroId allyHero = createHero(gs, reg, ally, "Cee", C("wizard"), {20, 15});

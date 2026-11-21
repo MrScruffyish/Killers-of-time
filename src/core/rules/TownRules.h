@@ -70,6 +70,10 @@ void applyWeeklyGrowth(GameState& state, const ContentRegistry& content);
 // Daily income from the "income" effects of a town's buildings.
 ResourceAmounts buildingIncome(const Town& town, const ContentRegistry& content);
 
+// Each player's first town is his capital. Give it the Palace (a grant-only building)
+// when a game begins, so its extra income shows up like any other building's.
+void grantCapitalBuildings(GameState& state, const ContentRegistry& content);
+
 // True on the first day of a week (day 8, 15, ...).
 inline bool isNewWeek(int day) { return day > 1 && (day - 1) % 7 == 0; }
 
