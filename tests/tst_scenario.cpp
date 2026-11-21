@@ -418,9 +418,32 @@ private slots:
         for (const Town& t : gs.towns()) named = named || t.name == "Ann's capital";
         QVERIFY(named);
 
+        // The scenario's old teams are remapped; their fog memory must not survive
+        // into the save, or loading that save fails with "not a team in this game".
+        GameState reloaded;
+        QStringList saveErrors;
+        QVERIFY2(GameState::fromJson(gs.toJson(reg), reg, &reloaded, &saveErrors), qPrintable(saveErrors.join("\n")));
+        QCOMPARE(reloaded.toJson(reg).value(QStringLiteral("explored")).toObject(),
+                 gs.toJson(reg).value(QStringLiteral("explored")).toObject());
+
         params.players.removeLast();
         QVERIFY(!startScenario(s, reg, params, &gs, &ids, &error));
         QVERIFY(error.contains("2 players"));
+    }
+
+    // Saves written before the fog-memory fix can still be opened.
+    void staleExploredTeamsInAnOldSaveAreIgnored() {
+        const GameState gs = makeMap({"humans", "undead"});
+        QJsonObject json = gs.toJson(reg);
+        QJsonObject explored = json.value(QStringLiteral("explored")).toObject();
+        QVERIFY(explored.size() > 0);
+        explored.insert(QStringLiteral("77"), explored.begin().value());
+        json.insert(QStringLiteral("explored"), explored);
+
+        GameState loaded;
+        QStringList errors;
+        QVERIFY2(GameState::fromJson(json, reg, &loaded, &errors), qPrintable(errors.join("\n")));
+        QCOMPARE(loaded.toJson(reg).value(QStringLiteral("explored")).toObject().size(), explored.size() - 1);
     }
 
     void notAScenario() {

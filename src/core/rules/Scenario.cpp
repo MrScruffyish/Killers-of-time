@@ -105,6 +105,9 @@ bool startScenario(const Scenario& scenario, const ContentRegistry& content, con
         if (error) *error = problems.join("; ");
         return false;
     }
+    // The scenario's fog memory belongs to its own teams, which are remapped below.
+    // Dropping it here keeps stale team ids out of the saved game.
+    gs.clearExplored();
     const QList<PlayerId> order = gs.turnOrder();
     if (params.players.size() != order.size()) {
         if (error)

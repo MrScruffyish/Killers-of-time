@@ -846,8 +846,13 @@ bool GameState::fromJson(const QJsonObject& json, const ContentRegistry& content
         for (auto it = exploredObj.begin(); it != exploredObj.end(); ++it) {
             bool ok = false;
             const quint32 teamId = it.key().toUInt(&ok);
-            if (!ok || !teams.contains(teamId)) {
-                errs << QStringLiteral("explored: '%1' is not a team in this game").arg(it.key());
+            if (!ok) {
+                errs << QStringLiteral("explored: '%1' is not a team id").arg(it.key());
+                continue;
+            }
+            if (!teams.contains(teamId)) {
+                // Older saves kept fog memory for a scenario's original teams after
+                // those teams were remapped. It is meaningless now, so ignore it.
                 continue;
             }
             const QByteArray data = QByteArray::fromBase64(it.value().toString().toLatin1());

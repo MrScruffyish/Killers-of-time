@@ -34,6 +34,10 @@ line waiting for it, and the agent then removes them.
 65.1 **MANUAL**: run `make test`; the immediate hide/show is covered by a unit test. Then
     switch between map and campaign in the Solo Play lobby and check the controls vanish
     and reappear as soon as you click.
+66. Loading a saved game failed with "explored: '<team>' is not a team in this game":
+    starting a scenario kept fog memory for its original teams after remapping them.
+66.1 **MANUAL**: run `make test`; the scenario save round-trip and stale-save tolerance are
+    covered. Then load the newest saved game again and check it opens.
 
 ## TBD
 

@@ -148,6 +148,8 @@ public:
     // The non-const version creates a zeroed map of the right size when needed.
     QByteArray& exploredMap(TeamId team);
     const QByteArray& exploredMap(TeamId team) const;
+    // Drop all fog memory (needed when the game remaps teams after loading a scenario).
+    void clearExplored() { m_explored.clear(); }
 
     // Turn order (sequential turns, decision D1).
     const QList<PlayerId>& turnOrder() const { return m_turnOrder; }
