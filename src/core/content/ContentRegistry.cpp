@@ -991,6 +991,7 @@ void ContentRegistry::loadBalance(const QString& dir, QStringList& errors) {
         JsonReader er(economy, file + QStringLiteral("/economy"), &errors);
         EconomyBalance eb = m_balance.economy;  // the resource defaults
         eb.townDailyGold = er.requireInt(QStringLiteral("townDailyGold"), 0, 1000000);
+        eb.goldMineDaily = er.optionalInt(QStringLiteral("goldMineDaily"), eb.goldMineDaily, 1, 1000000);
         eb.tradeEfficiencyPercent = er.optionalInt(QStringLiteral("tradeEfficiencyPercent"), 80, 1, 100);
         eb.heroCost = er.optionalInt(QStringLiteral("heroCost"), 2500, 0, 10000000);
         eb.tavernOffers = er.optionalInt(QStringLiteral("tavernOffers"), 2, 1, 10);

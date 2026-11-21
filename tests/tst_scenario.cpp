@@ -353,6 +353,24 @@ private slots:
         QCOMPARE(listScenarios(dir.path(), reg).size(), files.size());
     }
 
+    // The shipped scenarios use the same modest gold mines as generated maps.
+    void builtInGoldMinesAreAModestBonus() {
+        const QDir dir(QDir(KOT_DATA_DIR).filePath("scenarios"));
+        const QFileInfoList files = dir.entryInfoList({"*.json"}, QDir::Files);
+        QVERIFY(!files.isEmpty());
+        for (const QFileInfo& f : files) {
+            Scenario s;
+            QStringList errors;
+            QVERIFY2(loadScenario(f.filePath(), reg, &s, &errors), qPrintable(errors.join("\n")));
+            GameState gs;
+            QVERIFY2(GameState::fromJson(s.game, reg, &gs, &errors), qPrintable(errors.join("\n")));
+            for (const Mine& m : gs.mines())
+                if (m.resource == reg.currency())
+                    QVERIFY2(m.dailyAmount <= reg.balance().economy.goldMineDaily,
+                             qPrintable(f.fileName() + ": gold mine out-earns a town"));
+        }
+    }
+
     void builtInGoalScenariosLoad() {
         struct Case {
             const char* id;

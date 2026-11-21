@@ -334,7 +334,7 @@ bool createGame(const ContentRegistry& content, const GameSetupParams& params, G
     const ResourceId currency = content.currency();
     for (const ResourceDef& r : content.resources()) {
         const int mines = scaledCount(std::max(1, area / (r.id == currency ? 500 : 900)), params.minePercent);
-        const int perDay = (r.id == currency) ? 1000 : (r.value >= 300 ? 1 : 2);
+        const int perDay = (r.id == currency) ? content.balance().economy.goldMineDaily : (r.value >= 300 ? 1 : 2);
         for (int i = 0; i < mines; ++i) {
             Pos where;
             if (place(&where)) gs.addMine(r.id, perDay, where);

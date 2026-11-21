@@ -201,6 +201,21 @@ private slots:
                 QVERIFY2(dist(all[i], all[j]) >= 3, "objects too close together");
     }
 
+    // A gold mine is a bonus, not the economy: losing the mine race must not
+    // out-earn a player who develops his towns.
+    void goldMinesAreAModestBonus() {
+        GameState gs;
+        QVERIFY(createGame(reg, params(), &gs, nullptr));
+        int goldMines = 0;
+        for (const Mine& m : gs.mines())
+            if (m.resource == R("gold")) {
+                ++goldMines;
+                QCOMPARE(m.dailyAmount, reg.balance().economy.goldMineDaily);
+                QVERIFY(m.dailyAmount < 2 * reg.balance().economy.townDailyGold);
+            }
+        QVERIFY(goldMines > 0);
+    }
+
     void everyTeamHasExploredItsSurroundings() {
         GameState gs;
         QList<PlayerId> ids;

@@ -1,7 +1,7 @@
 {
   "_comment": "Tunable numbers. Movement is in hundredths of a movement point (100 = one grass tile).",
   "vision": { "townRadius": 5, "mineRadius": 2 },
-  "economy": { "townDailyGold": 500, "tradeEfficiencyPercent": 80,
+  "economy": { "townDailyGold": 500, "goldMineDaily": 300, "tradeEfficiencyPercent": 80,
                "heroCost": 2500, "tavernOffers": 2, "maxHeroesPerPlayer": 8,
                "startingResources": { "gold": 10000, "wood": 20, "stone": 20 } },
   "_difficulty": "Overall level (lobby): human starting resources, monster group size, AI income and growth bonus.",

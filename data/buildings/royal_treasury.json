@@ -1,0 +1,19 @@
+{
+  "id": "royal_treasury",
+  "name": "Royal Treasury",
+  "cost": {
+    "gold": 12000,
+    "stone": 15,
+    "gems": 10
+  },
+  "requires": [
+    "mint"
+  ],
+  "effects": [
+    {
+      "type": "income",
+      "resource": "gold",
+      "amount": 900
+    }
+  ]
+}

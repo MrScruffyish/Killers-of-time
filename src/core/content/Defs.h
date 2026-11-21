@@ -86,6 +86,7 @@ struct VisionBalance {
 };
 struct EconomyBalance {
     int townDailyGold = 500;  // base income of every owned town (buildings add more later)
+    int goldMineDaily = 300;  // a gold mine on a generated map: less than a fully upgraded town
     int tradeEfficiencyPercent = 80;  // you get this share of the fair value when trading
     int heroCost = 2500;              // gold to hire a hero in a tavern
     int tavernOffers = 2;             // heroes a tavern offers at a time

@@ -73,6 +73,17 @@ private slots:
         QVERIFY(build("barracks").error.contains("already built"));
     }
 
+    // Town halls are the main gold engine: the chain continues past the treasury.
+    void goldHallChainAddsIncome() {
+        QCOMPARE(reg.building(B("mint"))->requiredBuildings, QList<BuildingTypeId>({B("treasury")}));
+        QCOMPARE(reg.building(B("royal_treasury"))->requiredBuildings, QList<BuildingTypeId>({B("mint")}));
+        const int base = dailyIncome(gs, reg, p1).value(R("gold"));
+        t().buildings << B("village_hall") << B("town_hall") << B("city_hall")
+                      << B("treasury") << B("mint") << B("royal_treasury");
+        const int developed = dailyIncome(gs, reg, p1).value(R("gold"));
+        QVERIFY(developed >= base + 2500);
+    }
+
     void prerequisitesAreEnforced() {
         const ActionResult r = build("archery_range");
         QVERIFY(!r.ok);

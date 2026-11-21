@@ -1,0 +1,19 @@
+{
+  "id": "mint",
+  "name": "Mint",
+  "cost": {
+    "gold": 8000,
+    "stone": 12,
+    "gems": 6
+  },
+  "requires": [
+    "treasury"
+  ],
+  "effects": [
+    {
+      "type": "income",
+      "resource": "gold",
+      "amount": 600
+    }
+  ]
+}
