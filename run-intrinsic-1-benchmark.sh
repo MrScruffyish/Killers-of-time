@@ -6,10 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 BIN=build-play/bin/kot_aiplay
-if [[ ! -x "$BIN" ]]; then
-    echo "run-intrinsic-1-benchmark: building kot_aiplay with 'make play'..." >&2
-    make play
-fi
+# Always refresh the play build: an old binary can reject fields in the current
+# data (an incremental `make play` is quick when nothing changed).
+make play
 
 if (( $# )); then
     "$BIN" --campaign intrinsic-1 "$@"

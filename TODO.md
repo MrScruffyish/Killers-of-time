@@ -29,6 +29,8 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+70. `run-intrinsic-1-benchmark.sh` reused an old `build-play/bin/kot_aiplay` when that binary
+    existed, so the benchmark rejected new content fields. Always refresh `make play` first.
 
 ## TBD
 
