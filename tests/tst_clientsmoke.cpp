@@ -585,6 +585,56 @@ private slots:
         QVERIFY(w.client().isConnected());
     }
 
+    // The Game menu's Load game (Ctrl+L) replaces the running game with a save;
+    // the host stays on the game screen instead of going back through the lobby.
+    void theGameMenuLoadsASaveWhilePlaying() {
+        QTemporaryDir saves;
+        const QString token = net::newGameToken();
+        saveOneHumanGame(saves.path(), token, "during-the-game");
+        QVERIFY(QFile::exists(saves.filePath("during-the-game.json")));
+
+        server::GameServer server({"humans"}, {"passive"});
+        server.setContent(&reg);
+        server.setSaveDir(saves.path());
+        QVERIFY(server.start(0));
+
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.connectToServer(QStringLiteral("127.0.0.1"), server.port(), "Ann", token);
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("lobby"), 5000);
+        auto* start = w.lobbyPage()->findChild<QPushButton*>(QStringLiteral("startButton"));
+        QVERIFY(start && start->isEnabled());
+        QTest::mouseClick(start, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("game"), 5000);
+        GamePage* original = w.gamePage();
+        QVERIFY(original);
+        QTRY_VERIFY_WITH_TIMEOUT(!original->view().myHeroes().isEmpty(), 5000);
+
+        auto* loadAction = original->findChild<QAction*>(QStringLiteral("loadAction"));
+        QVERIFY(loadAction && loadAction->isEnabled());
+        QVERIFY(loadAction->text().contains(QStringLiteral("Ctrl+L")));
+
+        bool listShown = false;
+        QTimer watcher;
+        watcher.setInterval(20);
+        connect(&watcher, &QTimer::timeout, &w, [&]() {
+            auto* dialog = w.findChild<LoadDialog*>();
+            if (!dialog || !dialog->isVisible()) return;
+            auto* choose = dialog->findChild<QPushButton*>(QStringLiteral("loadChosenButton"));
+            if (!choose || !choose->isEnabled()) return;
+            listShown = true;
+            watcher.stop();
+            choose->click();
+        });
+        watcher.start();
+        loadAction->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(listShown, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(w.currentPage() == QStringLiteral("game") && w.gamePage() != original, 5000);
+        QVERIFY(!w.gamePage()->view().isEmpty());
+        QCOMPARE(w.currentPage(), QStringLiteral("game"));
+    }
+
     // Closing a main window must not leave the art helpers pointing at its content:
     // the next screen would dereference a destroyed registry.
     void closingTheMainWindowRestoresArtContent() {

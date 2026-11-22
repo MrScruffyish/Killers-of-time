@@ -147,7 +147,7 @@ skipped.
 | `join_game` | `player` | `player`; then `game_started` to you and new views to all. Only a free human player (nobody plays him now). |
 | `save_game` | `name` (1-40 of `A-Za-z0-9_-`) | `name`. Any player of the running game, any time; only the host may replace an existing save (else `save_exists`). Saved on the server (`--saves <dir>`, default the app data folder). |
 | `list_saves` | | `saves` (names, newest first) and `games`: per save `name`, `gameVersion`, `savedAt`, `formatVersion`, `day`, `players`, `mapWidth`, `mapHeight`, `status` (`ok`, or `incompatible` = cannot be loaded: another save format, or other game data) and `problems` (why) |
-| `load_game` | `name` | `name`. Host only, no game running. Refused with `incompatible_save` and the reason when the save cannot be loaded. Then everyone gets `game_loaded` {`freePlayers`}. |
+| `load_game` | `name` | `name`. Host only (also during a game: replaces it for everyone). Guest load attempts are refused with `not_host`. Refused with `incompatible_save` and the reason when the save cannot be loaded. Then everyone gets `game_loaded` {`freePlayers`}, or `game_started` if their token maps to a seat in the save. |
 
 `welcome` has `freePlayers` (`[{id, name}]`) when a game is running: a client joining late (or
 coming back) picks one with `join_game`. After loading, all humans are free and the game waits on

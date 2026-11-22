@@ -101,6 +101,10 @@ line waiting for it, and the agent then removes them.
 83. There is Save game in the in-game Game menu but no Load game: loading a saved game meant leaving
     to the lobby first. Add Load game (Ctrl+L) beside Save in that menu so a save can be opened
     straight from the map or end screen.
+83.1 **MANUAL**: run `make test`; the network test covers the host replacing a running game while a
+    guest is refused, and the client test covers the Game menu loading without a lobby trip. Then
+    save a game, press Ctrl+L on the map and on the end screen and check everyone is placed back in
+    the loaded game.
 84. The "A new week" event stopped the game until its OK button was pressed. Make it a quick
     non-blocking splash/banner (keeping the bell and the log entry) so play is not interrupted.
 

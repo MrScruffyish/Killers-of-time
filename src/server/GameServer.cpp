@@ -841,10 +841,8 @@ bool GameServer::handleSaveOrJoin(Client& client, const Message& message) {
         return true;
     }
     if (message.type == net::msg::loadGame) {
-        if (running) {
-            sendError(client, "game_running", "a game is already running", message.seq);
-            return true;
-        }
+        // The host may replace a running game (the in-game Game menu, Ctrl+L):
+        // loadSaveFile() swaps the session and sends everyone their new seats.
         if (m_lobby.hostId() != client.id) {
             sendError(client, "not_host", "only the host can load a game", message.seq);
             return true;

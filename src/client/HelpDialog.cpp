@@ -34,7 +34,7 @@ QString HelpDialog::helpHtml() {
             "A player who loses his last town has 7 days to take one back, else he is out (the game setup can change this: "
             "out at once, or only with no towns and no heroes); the last team standing wins. K shows every player's towns, heroes and army strength.</p>"
             "<p>Ctrl+S saves during a game; G shows the scenario goal again. Ctrl+L opens the saved-game list from "
-            "the start screen or the lobby; close the current game first, since a game in progress cannot be replaced. "
+            "the start screen, the lobby, the map or the end screen; the host can replace the current game with a save. "
             "The Game menu's <i>Leave game and return to setup</i> (host only) abandons without saving and resets the lobby.</p>");
 
     h += tr("<h3>Keys on the map</h3><table>");

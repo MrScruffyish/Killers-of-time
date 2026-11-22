@@ -74,6 +74,9 @@ private:
     void selectTown(int id);  // T cycles: the map looks there
     // Ctrl+S (and the Game menu): opens the save dialog.
     void saveGame();
+    // Ctrl+L (and the Game menu): list saves and replace this game with the chosen one.
+    void loadGame();
+    void showLoadDialog(const QJsonArray& games);
     // B: the next town that can build today, opened on its build screen; a note
     // when there is none (nothing to confirm).
     void openNextTownToBuild();
@@ -137,6 +140,8 @@ private:
     void showHandover(const QString& name, const QColor& colour);
     QPushButton* m_castSpell;
     class QAction* m_save;
+    class QAction* m_load = nullptr;
+    int m_loadListSeq = 0;
     class QAction* m_leave = nullptr;
     BattleView* m_battleView;
     int m_seenBattleId = 0;

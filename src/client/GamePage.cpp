@@ -1,5 +1,6 @@
 #include "client/GamePage.h"
 #include "client/Dialogs.h"
+#include "client/LoadDialog.h"
 #include "client/TextLine.h"
 #include "net/ActionTiming.h"
 #include "core/content/IdJson.h"
@@ -213,6 +214,8 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
                                "where you can buy them for gold. Nothing is bought for you."));
     m_save = menu->addAction(tr("Save game...\tCtrl+S"));
     m_save->setObjectName("saveAction");
+    m_load = menu->addAction(tr("Load game...\tCtrl+L"));
+    m_load->setObjectName("loadAction");
     QAction* tokenAction = menu->addAction(tr("Game token..."));
     tokenAction->setObjectName("gameTokenAction");
     connect(tokenAction, &QAction::triggered, this, [this]() { showGameToken(); });
@@ -269,6 +272,7 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
     QAction* where = menu->addAction(tr("Settings are saved in %1").arg(settingsFile()));
     where->setEnabled(false);
     connect(m_save, &QAction::triggered, this, &GamePage::saveGame);
+    connect(m_load, &QAction::triggered, this, &GamePage::loadGame);
     m_endTurn = new QPushButton(tr("End turn"), this);
     m_endTurn->setObjectName("endTurnButton");
     m_buildAndBuy->setIcon(art::buttonIcon("build"));
@@ -325,7 +329,7 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
         m_miniMap->setVisibleTiles(m_map->visibleTiles());
     });
     // Keyboard: E end turn, N next hero, C centre on the hero, T open the town,
-    // Ctrl+S save (the game menu does the same).
+    // Ctrl+S save and Ctrl+L load (the Game menu does the same).
     const auto shortcut = [this](const char* keys, auto fn) {
         auto* s = new QShortcut(QKeySequence(QString::fromLatin1(keys)), this);
         s->setContext(Qt::WidgetWithChildrenShortcut);
@@ -372,6 +376,7 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
     });
     shortcut("B", [this]() { openNextTownToBuild(); });
     shortcut("Ctrl+S", [this]() { saveGame(); });
+    shortcut("Ctrl+L", [this]() { loadGame(); });
     m_endTurn->setToolTip(tr("End your turn (E)"));
     m_pulse = new QTimer(this);
     m_pulse->setInterval(650);
@@ -480,6 +485,11 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
 
     connect(m_client, &net::LobbyClient::gameStateChanged, this, &GamePage::onViewChanged);
     connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject& info) {
+        if (m_loadListSeq && replyTo == m_loadListSeq) {
+            m_loadListSeq = 0;
+            showLoadDialog(info["games"].toArray());
+            return;
+        }
         const Pending p = m_pending.take(replyTo);
         const QString text = describeResult(p.type, info);
         // A found artifact: a note that fades by itself, saying whether it is worn.
@@ -1332,6 +1342,25 @@ void GamePage::saveGame() {
         send(net::msg::saveGame, {{"name", dialog.name()}}, tr("Save"));
 }
 
+void GamePage::loadGame() {
+    if (!m_client->isHost() || m_loadListSeq) return;  // the server only lets the host replace a game
+    if (m_view.battle.present || m_view.battleInProgress) return;
+    m_loadListSeq = m_client->listSaves();
+}
+
+void GamePage::showLoadDialog(const QJsonArray& games) {
+    if (games.isEmpty()) {
+        QMessageBox box(QMessageBox::Information, tr("Load game"), tr("There are no saved games on the server."),
+                        QMessageBox::Ok, this);
+        box.setObjectName(QStringLiteral("noSavedGamesDialog"));
+        makeSingleAnswerDismissable(&box);
+        box.exec();
+        return;
+    }
+    LoadDialog dialog(games, this);
+    if (dialog.exec() == QDialog::Accepted && !dialog.chosen().isEmpty()) m_client->loadGame(dialog.chosen());
+}
+
 void GamePage::openNextTownToBuild() {
     // Only while it is your turn and nothing else is going on (like E).
     if (!m_view.isMyTurn() || m_view.gameOver || m_view.battle.present || m_view.battleInProgress) return;
@@ -1412,6 +1441,8 @@ void GamePage::updateStatus() {
                     : tr("No units wait in your dwellings on the map. They arrive at the start of each week; "
                          "Bring them home moves them to your nearest town, where you can buy them for gold."));
     m_save->setEnabled(!m_view.battle.present && !m_view.battleInProgress && !m_view.gameOver);
+    // Loading is a host action, and stays available on the victory/defeat screen.
+    m_load->setEnabled(m_client->isHost() && !m_view.battle.present && !m_view.battleInProgress);
     if (m_leave) m_leave->setEnabled(m_client->isHost());
     updateEndTurnHighlight();
 

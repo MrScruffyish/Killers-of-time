@@ -432,6 +432,37 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(a2->view()["day"].toInt(), 2, 3000);
     }
 
+    void hostCanLoadASaveWhileAGameIsRunning() {
+        QTemporaryDir saves;
+        server->setContent(&content);
+        server->setSaveDir(saves.path());
+        auto a = connectClient("Ann");
+        auto b = connectClient("Bob");
+        const auto [idA, idB] = startTwoPlayerGame(*a, *b);
+        a->saveGame("while-running");
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(saves.filePath("while-running.json")), 3000);
+        const int savedDay = a->view()["day"].toInt();
+        const int savedTurn = a->view()["currentPlayer"].toInt();
+        a->sendCommand(msg::endTurn);
+        QTRY_COMPARE_WITH_TIMEOUT(b->view()["currentPlayer"].toInt(), idB, 3000);
+        b->sendCommand(msg::endTurn);
+        QTRY_COMPARE_WITH_TIMEOUT(a->view()["day"].toInt(), savedDay + 1, 3000);
+
+        QString code;
+        connect(b.get(), &LobbyClient::errorReceived, this, [&](const QString& c, const QString&, int) { code = c; });
+        b->loadGame("while-running");  // a guest still may not replace the shared game
+        QTRY_COMPARE_WITH_TIMEOUT(code, QString("not_host"), 3000);
+        QCOMPARE(b->view()["day"].toInt(), savedDay + 1);
+
+        a->loadGame("while-running");  // the host may, without leaving the game
+        QTRY_COMPARE_WITH_TIMEOUT(a->view()["day"].toInt(), savedDay, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(b->view()["day"].toInt(), savedDay, 3000);
+        QCOMPARE(a->view()["currentPlayer"].toInt(), savedTurn);
+        QCOMPARE(b->view()["currentPlayer"].toInt(), savedTurn);
+        b->sendCommand(msg::endTurn);
+        QTRY_COMPARE_WITH_TIMEOUT(a->view()["day"].toInt(), savedDay + 1, 3000);
+    }
+
     void autosavesEveryDayKeepingTheNewest() {
         QTemporaryDir saves;
         {
