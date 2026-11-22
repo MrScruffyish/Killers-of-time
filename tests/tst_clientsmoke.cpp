@@ -1458,6 +1458,49 @@ private slots:
         QVERIFY(!view.isAnimating());
     }
 
+    // A killed stack stays standing until the arrow/blow reaches it; only then do
+    // the loss number and fade appear.
+    void battleHitPlaysBeforeTheStackIsRemoved() {
+        ViewBattle before;
+        before.present = true;
+        before.width = 15;
+        before.height = 11;
+        before.round = 1;
+        before.yourSide = 0;
+        ViewBattleUnit mine;
+        mine.id = 1;
+        mine.side = 0;
+        mine.unit = reg.unitId("pikeman");
+        mine.count = 10;
+        mine.hex = {1, 5};
+        ViewBattleUnit foe;
+        foe.id = 2;
+        foe.side = 1;
+        foe.unit = reg.unitId("treant");
+        foe.count = 4;
+        foe.hex = {14, 5};
+        before.units = {mine, foe};
+        before.active = mine.id;
+        ViewBattle after = before;
+        after.units.removeAll(foe);
+
+        BattleView view(&reg);
+        view.resize(1000, 620);
+        view.setBattle(before, QColor("#d62728"), QColor("#6e5a86"));
+        view.show();
+        QApplication::processEvents();
+        QVERIFY(view.showsUnit(foe.id));
+
+        view.playEvents(QJsonArray{{QJsonObject{{"type", QStringLiteral("shoot")}, {"unit", mine.id},
+                                                 {"target", foe.id}, {"x", foe.hex.x}, {"y", foe.hex.y}}}});
+        view.setBattle(after, QColor("#d62728"), QColor("#6e5a86"));
+        QVERIFY(view.isAnimating());
+        QVERIFY(view.showsUnit(foe.id));  // the arrow is still in flight
+        QTRY_VERIFY_WITH_TIMEOUT(!view.showsUnit(foe.id), 900);  // hit landed, loss now shown
+        QVERIFY(view.isAnimating());  // the last stack is still fading out
+        QTRY_VERIFY_WITH_TIMEOUT(!view.isAnimating(), 2000);
+    }
+
     // The attack cursor's sword turns to show which way the blow lands.
     void attackSwordTurnsWithTheDirectionOfTheBlow() {
         using art::Pointer;

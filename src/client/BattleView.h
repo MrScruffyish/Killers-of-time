@@ -31,6 +31,9 @@ public:
     void playEvents(const QJsonArray& events);
     // True while the field is still showing the last attacks and losses.
     bool isAnimating() const;
+    // For tests: whether the field still draws the given stack (it can be one
+    // action behind the view while the hit is animating).
+    bool showsUnit(int unitId) const;
     // The battle is over (the map is shown again): auto-play off, nothing left over.
     void battleEnded();
     // Hex centre on screen, for tests that click.

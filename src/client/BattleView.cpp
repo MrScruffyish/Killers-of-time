@@ -52,6 +52,13 @@ public:
                 if (f.age < f.duration) break;
                 dt = f.age - f.duration;
                 m_fx.removeFirst();
+                // Apply the post-action state only now: the hit plays while the old
+                // stack is still standing, then its losses/fade are shown.
+                if (m_hasPendingBattle && m_fx.isEmpty()) {
+                    const ViewBattle next = m_pendingBattle;
+                    m_hasPendingBattle = false;
+                    applyBattleState(next);
+                }
                 if (!m_fx.isEmpty()) m_fx.first().age = 0;
             }
             if (m_slide >= 1.0 && m_floaters.isEmpty() && m_ghosts.isEmpty() && m_fx.isEmpty()) m_anim.stop();
@@ -62,16 +69,36 @@ public:
         });
     }
     // A new state of the battle: stacks that moved slide there, losses float up,
-    // stacks that were wiped out fade away.
+    // stacks that were wiped out fade away. Hold the state back while an action is
+    // still playing, so a stack is not shown as gone before the arrow reaches it.
     void setBattleAnimated(const ViewBattle& next) {
-        const ViewBattle old = battle;
-        battle = next;
-        if (!old.present && next.present && !m_pendingEvents.isEmpty()) {
+        if (!battle.present && next.present && !m_pendingEvents.isEmpty()) {
             const QJsonArray pending = m_pendingEvents;
             m_pendingEvents = QJsonArray();
+            battle = next;
             queueEvents(pending);
+            return;
         }
-        if (!old.present || !next.present) return;
+        if (!battle.present || !next.present) {
+            m_hasPendingBattle = false;
+            battle = next;
+            return;
+        }
+        if (!m_fx.isEmpty() || !m_pendingEvents.isEmpty()) {
+            m_pendingBattle = next;
+            m_hasPendingBattle = true;
+            return;
+        }
+        applyBattleState(next);
+    }
+    // For tests: the state the field is drawing (which can be one action behind the
+    // view while the hit is animating).
+    bool showsUnit(int unitId) const { return battle.unit(unitId) != nullptr; }
+
+private:
+    void applyBattleState(const ViewBattle& next) {
+        const ViewBattle old = battle;
+        battle = next;
         m_slideFrom.clear();
         for (const ViewBattleUnit& u : old.units) {
             const ViewBattleUnit* now = next.unit(u.id);
@@ -92,6 +119,8 @@ public:
             m_anim.start();
         }
     }
+
+public:
     // Whether arrows, blows or losses are still being shown (used to hold the
     // battle screen until the final action has played out).
     bool isAnimating() const { return m_anim.isActive(); }
@@ -990,6 +1019,8 @@ private:
     };
     QList<Fx> m_fx;
     QJsonArray m_pendingEvents;
+    bool m_hasPendingBattle = false;
+    ViewBattle m_pendingBattle;
     QHash<int, QPointF> m_fxPos;
     const core::ContentRegistry* m_content;
     QTimer m_anim;
@@ -1138,6 +1169,10 @@ void BattleView::playEvents(const QJsonArray& events) {
 
 bool BattleView::isAnimating() const {
     return m_field->isAnimating();
+}
+
+bool BattleView::showsUnit(int unitId) const {
+    return m_field->showsUnit(unitId);
 }
 
 QPoint BattleView::hexCentre(core::Pos hex) const {
