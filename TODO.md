@@ -63,6 +63,12 @@ line waiting for it, and the agent then removes them.
 76.1 **MANUAL**: run `make test`; client tests cover the reappearance walk, the camera follow and
     Instant. Then let an AI hero disappear into unexplored land and come back near your town: he
     should walk in with the map following him unless "Other heroes move" is Instant.
+77. When another player was eliminated, only the log and the kingdoms panel said so. Show a dialog
+    naming the player who just went out; your own elimination keeps its existing dialog and the
+    end screen is unchanged.
+77.1 **MANUAL**: run `make test`; the elimination-message cases are covered by a client test. Then
+    play until a rival loses his last town and heroes and check the dialog appears once; losing
+    yourself still shows the existing "Game over" dialog.
 
 ## TBD
 
@@ -73,6 +79,9 @@ background (needs playtesting).
 4. How players share a server address and token outside the game (copy/paste now; maybe a
 file or link later).
 6. In battles it is hard to se which side is which. Units should face towards the enemy side (so they attack backwards). i guess that needs a lot of redrawing units and then mirrror them?
+7. A town held by both a visiting hero and a garrison is fought as two battles in a row. The
+   result dialogs look like one fight continuing; say which defender was beaten and that another
+   remains.
 
 ## DONE
 

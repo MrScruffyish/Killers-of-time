@@ -2,7 +2,6 @@
 
 #include <QHash>
 #include <QJsonObject>
-#include <QSet>
 #include <QWidget>
 
 #include "client/ViewModel.h"
@@ -38,6 +37,8 @@ public:
     // Messages about mines, towns and dwellings that changed owner between two
     // views (enemy turns are resolved in one batch, so the log must say it).
     static QStringList ownershipChanges(const GameView& before, const GameView& after);
+    // Newly eliminated players since the last view, as one message (empty if none).
+    static QString eliminationMessage(const GameView& before, const GameView& after);
     int selectedHero() const { return m_selectedHero; }
     MapView* mapView() const { return m_map; }
     BattleView* battleView() const { return m_battleView; }
@@ -87,7 +88,7 @@ private:
     void offerChest(const QJsonObject& offer);   // a chest: the gold or the experience
     void showGameToken();                        // this client's token for this server: copy it
     QString unitName(core::UnitTypeId id) const;
-    void announceEnd();
+    void announceEnd(const GameView& before);
     void rememberObjects(GameView* view);
     void rememberHeroes(GameView* view);
     void selectNextHero();
@@ -105,8 +106,6 @@ private:
     GameView m_view;
     int m_selectedHero = 0;
     bool m_announcedGameOver = false;
-    bool m_announcedDefeat = false;
-    QSet<int> m_announcedOut;
     bool m_centered = false;
     QHash<int, Pending> m_pending;
 

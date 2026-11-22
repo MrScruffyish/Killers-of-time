@@ -1758,6 +1758,36 @@ private slots:
         QVERIFY(GamePage::ownershipChanges(before, before).isEmpty());
     }
 
+    void eliminatedPlayersAreAnnounced() {
+        const auto player = [](int id, const QString& name, bool out) {
+            return ViewPlayer{id, name, id, QStringLiteral("#d62728"), core::RC("humans"), false, out};
+        };
+        GameView before, after;
+        before.you = after.you = 1;
+        before.players = {player(1, QStringLiteral("Ann"), false), player(2, QStringLiteral("Bob"), false)};
+        after.players = before.players;
+        QVERIFY(GamePage::eliminationMessage(before, after).isEmpty());
+
+        after.players[1].eliminated = true;
+        QCOMPARE(GamePage::eliminationMessage(before, after), QStringLiteral("Bob is out of the game."));
+        QVERIFY(GamePage::eliminationMessage(after, after).isEmpty());
+        // The first view is a snapshot, not a change: don't report old eliminations.
+        QVERIFY(GamePage::eliminationMessage(GameView{}, after).isEmpty());
+
+        after.players[0].eliminated = true;
+        QCOMPARE(GamePage::eliminationMessage(before, after),
+                 QStringLiteral("You have lost all your towns and heroes. You are out of the game."));
+
+        GameView several;
+        several.you = 1;
+        several.players = {player(1, QStringLiteral("Ann"), false), player(2, QStringLiteral("Bob"), true),
+                           player(3, QStringLiteral("Cid"), true), player(4, QStringLiteral("Dee"), true)};
+        QCOMPARE(GamePage::eliminationMessage(before, several), QStringLiteral("Bob, Cid and Dee are out of the game."));
+
+        several.gameOver = true;
+        QVERIFY(GamePage::eliminationMessage(before, several).isEmpty());  // the end screen says it instead
+    }
+
     void playThroughTheClient() {
         QTemporaryDir saves;  // Ctrl+S below needs somewhere to write the save
         server::GameServer server({"humans"}, {"passive"});

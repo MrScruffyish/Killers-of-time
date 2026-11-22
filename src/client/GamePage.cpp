@@ -672,10 +672,11 @@ void GamePage::onViewChanged() {
         return;
     }
     net::timing::phase("parse");
+    const GameView before = m_view;
     const bool wasMyTurn = m_view.isMyTurn() && m_view.you == view.you;
     const bool first = (m_view.you == 0);
     // The AI takes its whole turn between two views: remember what changed hands.
-    const QStringList takeovers = ownershipChanges(m_view, view);
+    const QStringList takeovers = ownershipChanges(before, view);
     // Hot-seat: the game moved on to another player at this computer.
     // (Within a battle between two of them the field is the same for both: no curtain.)
     const bool handover = m_view.you != 0 && view.you != m_view.you && !(view.battle.present && m_view.battle.present);
@@ -811,7 +812,7 @@ void GamePage::onViewChanged() {
         m_levelUpsDeferred = false;
         announceLevelUps(first);
     }
-    announceEnd();
+    announceEnd(before);
     net::timing::viewEnd();
 }
 
@@ -1075,12 +1076,33 @@ void GamePage::announceLevelUps(bool firstView) {
     }
 }
 
-void GamePage::announceEnd() {
+QString GamePage::eliminationMessage(const GameView& before, const GameView& after) {
+    if (after.gameOver) return {};  // the end screen tells the whole story
+    const auto wasOut = [&before](int id) {
+        const ViewPlayer* p = before.player(id);
+        return p && p->eliminated;
+    };
+    QStringList others;
+    bool meOut = false;
+    for (const ViewPlayer& p : after.players) {
+        if (!p.eliminated || wasOut(p.id)) continue;
+        if (p.id == after.you) meOut = true;
+        else if (before.you != 0) others << p.name;  // the first view is not a change
+    }
+    if (meOut) return tr("You have lost all your towns and heroes. You are out of the game.");
+    if (others.isEmpty()) return {};
+    if (others.size() == 1) return tr("%1 is out of the game.").arg(others.first());
+    const QString names = others.size() == 2
+                              ? tr("%1 and %2").arg(others[0], others[1])
+                              : tr("%1 and %2").arg(others.mid(0, others.size() - 1).join(QStringLiteral(", ")), others.last());
+    return tr("%1 are out of the game.").arg(names);
+}
+
+void GamePage::announceEnd(const GameView& before) {
     const ViewPlayer* me = m_view.player(m_view.you);
-    QString text;
+    QString text = eliminationMessage(before, m_view);
     if (m_view.gameOver && !m_announcedGameOver) {
         m_announcedGameOver = true;
-        m_announcedDefeat = true;
         text = (me && m_view.winnerTeam == me->team) ? tr("Victory! Your team has won the game.")
                                                      : tr("Game over. Your team has lost.");
         if (!m_view.campaign.isEmpty()) {
@@ -1101,17 +1123,10 @@ void GamePage::announceEnd() {
                 }
             }
         }
-    } else if (me && me->eliminated && !m_announcedDefeat) {
-        m_announcedDefeat = true;
-        text = tr("You have lost all your towns and heroes. You are out of the game.");
-    }
-    for (const ViewPlayer& p : m_view.players) {
-        if (p.eliminated && !m_announcedOut.contains(p.id) && p.id != m_view.you) {
-            m_announcedOut.insert(p.id);
-            log(tr("%1 is out of the game.").arg(p.name));
-        }
     }
     if (text.isEmpty()) return;
+    const bool meOut = me && me->eliminated && !m_view.gameOver;
+    const QString title = (m_view.gameOver || meOut) ? tr("Game over") : tr("A player is out");
     sound::play(text.startsWith(tr("Victory")) ? sound::Effect::Fanfare : sound::Effect::Defeat);
     log(text);
     if (m_view.gameOver) {  // the end screen: who won and how it went
@@ -1121,7 +1136,7 @@ void GamePage::announceEnd() {
         end->show();
         return;
     }
-    auto* box = new QMessageBox(QMessageBox::Information, tr("Game over"), text, QMessageBox::Ok, this);
+    auto* box = new QMessageBox(QMessageBox::Information, title, text, QMessageBox::Ok, this);
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->setModal(false);
     box->show();
