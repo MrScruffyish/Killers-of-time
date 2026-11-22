@@ -144,6 +144,29 @@ private slots:
         QCOMPARE(doIt(1, net::msg::endTurn).code, QString("game_over"));
     }
 
+    void aLevelUpCanStillBePickedAfterTheGameEnds() {
+        core::GameState& gs = session->state();
+        const core::HeroId heroId = heroOf(pA)->id;
+        core::Hero* hero = gs.hero(heroId);
+        QVERIFY(hero);
+        hero->pendingTraitPicks = 2;
+        const int attackBefore = hero->trait(reg.known().attack);
+        // Same end state as gameEndsWhenOneTeamIsLeft().
+        for (const core::Hero& h : QList<core::Hero>(gs.heroes().values()))
+            if (h.owner != pA) { gs.armies().remove(h.army); gs.heroes().remove(h.id); }
+        for (core::Town& t : gs.towns())
+            if (t.owner != pA) t.owner = core::PlayerId();
+        QVERIFY(session->viewFor(pA)["gameOver"].toBool());
+
+        QJsonObject pick;
+        pick.insert("hero", id(heroId));
+        pick.insert("trait", reg.known().attack.index());
+        QVERIFY(doIt(1, net::msg::pickTrait, pick).ok);  // the final level-up is not swallowed
+        QCOMPARE(hero->pendingTraitPicks, 1);
+        QVERIFY(hero->trait(reg.known().attack) > attackBefore);
+        QCOMPARE(doIt(1, net::msg::endTurn).code, QStringLiteral("game_over"));  // nothing else is allowed
+    }
+
     void humanAttackFightsAnInteractiveBattle() {
         core::GameState& gs = session->state();
         const core::Hero* h = heroOf(pA);

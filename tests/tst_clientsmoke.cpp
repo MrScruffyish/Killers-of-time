@@ -1856,6 +1856,52 @@ private slots:
         QVERIFY(!noNext.findChild<QPushButton*>(QStringLiteral("continueCampaignButton")));
     }
 
+    // The battle that wins a chapter can also level the hero up. The level-up
+    // window must be dealt with before the victory screen covers it.
+    void finalLevelUpComesBeforeTheVictoryScreen() {
+        QTemporaryDir saves;
+        server::GameServer server({"humans"}, {"passive"});
+        server.setContent(&reg);
+        server.setSaveDir(saves.path());
+        QVERIFY(server.start(0));
+
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.connectToServer("127.0.0.1", server.port(), "Ann");
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("lobby"), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().slotList[1].kind, net::SlotKind::Ai, 5000);
+        auto* start = w.lobbyPage()->findChild<QPushButton*>("startButton");
+        QVERIFY(start && start->isEnabled());
+        QTest::mouseClick(start, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("game"), 5000);
+        GamePage* game = w.gamePage();
+        QVERIFY(game);
+        QTRY_VERIFY_WITH_TIMEOUT(!game->view().myHeroes().isEmpty(), 5000);
+
+        // Set up the last battle's reward: one pick is spent by the command below
+        // (to make the server send a fresh view), the other must reach the screen.
+        auto& gs = server.session()->state();
+        const int myPlayer = game->view().you;
+        const int heroId = game->view().myHeroes().first()->id;
+        core::Hero* hero = gs.hero(core::HeroId(heroId));
+        QVERIFY(hero);
+        hero->pendingTraitPicks = 2;
+        for (const core::Hero& h : QList<core::Hero>(gs.heroes().values()))
+            if (h.owner.value() != myPlayer) { gs.armies().remove(h.army); gs.heroes().remove(h.id); }
+        for (core::Town& t : gs.towns())
+            if (t.owner.value() != myPlayer) t.owner = core::PlayerId();
+
+        w.client().send(QStringLiteral("pick_trait"), {{"hero", heroId}, {"trait", reg.known().attack.index()}});
+        QTRY_VERIFY_WITH_TIMEOUT(game->findChild<QWidget*>("levelUpDialog") != nullptr, 5000);
+        QVERIFY2(!game->findChild<QWidget*>("gameOverDialog"),
+                 "the victory screen must wait for the last level-up");
+        auto* later = game->findChild<QWidget*>("levelUpDialog")->findChild<QPushButton*>("levelUpChooseNow");
+        QVERIFY(later);
+        QTest::mouseClick(later, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(game->findChild<QWidget*>("gameOverDialog") != nullptr, 5000);
+    }
+
     void playThroughTheClient() {
         QTemporaryDir saves;  // Ctrl+S below needs somewhere to write the save
         server::GameServer server({"humans"}, {"passive"});

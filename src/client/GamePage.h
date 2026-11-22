@@ -84,6 +84,9 @@ private:
     bool anyHeroCanMove() const;
     void updateEndTurnHighlight();
     void announceLevelUps(bool firstView);
+    // The end screen waits for the result and the last level-up; otherwise a
+    // battle-ending level-up is hidden behind the victory dialog.
+    void showPendingEnd();
     void offerToJoin(const QJsonObject& offer);  // monsters offering to join: accept / fight / leave
     void offerChest(const QJsonObject& offer);   // a chest: the gold or the experience
     void showGameToken();                        // this client's token for this server: copy it
@@ -154,6 +157,9 @@ private:
     // window covers the result and the battle field is still on screen behind it.
     bool m_levelUpsDeferred = false;
     int m_openResultDialogs = 0;
+    int m_openLevelUpDialogs = 0;
+    bool m_endPending = false;
+    GameView m_endPendingBefore;
     QComboBox* m_heroCombo;
     QLabel* m_heroInfo;
     QPushButton* m_levelUp;

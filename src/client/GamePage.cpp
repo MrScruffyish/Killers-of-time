@@ -812,7 +812,18 @@ void GamePage::onViewChanged() {
         m_levelUpsDeferred = false;
         announceLevelUps(first);
     }
-    announceEnd(before);
+    // The victory screen must not cover a level-up earned in the last battle:
+    // wait until the result and the level-up windows have been dealt with.
+    const bool waitingForDialogs = m_openResultDialogs > 0 || m_pendingResult || m_openLevelUpDialogs > 0 ||
+                                   m_centre->currentWidget() == m_battleView;
+    if (m_view.gameOver && waitingForDialogs) {
+        m_endPending = true;
+        m_endPendingBefore = before;
+    } else if (m_endPending) {
+        showPendingEnd();
+    } else {
+        announceEnd(before);
+    }
     net::timing::viewEnd();
 }
 
@@ -881,6 +892,7 @@ void GamePage::announceBattleResult(const QJsonObject& report) {
             m_levelUpsDeferred = false;
             announceLevelUps(false);
         }
+        showPendingEnd();
     });
     box->show();
     box->raise();
@@ -1027,6 +1039,15 @@ void GamePage::showGameToken() {
     box->raise();
 }
 
+void GamePage::showPendingEnd() {
+    if (!m_endPending) return;
+    if (m_openResultDialogs > 0 || m_pendingResult || m_openLevelUpDialogs > 0 ||
+        m_centre->currentWidget() == m_battleView)
+        return;
+    m_endPending = false;
+    announceEnd(m_endPendingBefore);
+}
+
 void GamePage::announceLevelUps(bool firstView) {
     // A hero who just gained a level: a fanfare and a window that says so, with
     // the way to choose the trait right there.
@@ -1065,6 +1086,11 @@ void GamePage::announceLevelUps(bool firstView) {
         }
         v->addLayout(buttons);
         const int id = h->id;
+        ++m_openLevelUpDialogs;
+        connect(box, &QDialog::finished, this, [this](int) {
+            if (m_openLevelUpDialogs > 0) --m_openLevelUpDialogs;
+            showPendingEnd();
+        });
         connect(later, &QPushButton::clicked, box, &QDialog::close);
         connect(now, &QPushButton::clicked, this, [this, box, id]() {
             box->close();

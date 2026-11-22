@@ -370,6 +370,9 @@ CommandResult GameSession::handle(int clientId, const Message& command) {
     if (!player.isValid()) return failure("not_a_player", "you are not a player in this game");
     if (gameOutcome(m_state, m_content).over) {
         recordCampaign();
+        // A level-up from the battle that ended the game must still be spendable:
+        // the victory screen waits for it, so let that one command through.
+        if (command.type == net::msg::pickTrait) return dispatch(player, command);
         return failure("game_over", "the game is over");
     }
     if (m_battle) {
