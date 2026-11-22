@@ -1,6 +1,7 @@
 #include "client/LobbyPage.h"
 
 #include "client/Art.h"
+#include "client/Dialogs.h"
 #include "client/LoadDialog.h"
 #include "client/MapMakerDialog.h"
 #include "core/Version.h"
@@ -349,7 +350,10 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
         m_listSavesSeq = 0;
         const QJsonArray games = info["games"].toArray();
         if (games.isEmpty()) {
-            QMessageBox::information(this, tr("Load game"), tr("There are no saved games on the server."));
+            QMessageBox box(QMessageBox::Information, tr("Load game"), tr("There are no saved games on the server."),
+                            QMessageBox::Ok, this);
+            makeSingleAnswerDismissable(&box);
+            box.exec();
             return;
         }
         LoadDialog dialog(games, this);

@@ -95,6 +95,9 @@ line waiting for it, and the agent then removes them.
     up of that race at the same tiers.
 82. Dialogs with a single OK button only closed by clicking it. Let Esc, Enter and Space accept them
     too, without changing dialogs that offer a real choice.
+82.1 **MANUAL**: run `make test`; the client test sends all three keys to a one-button notice. Then
+    open the story, goal, battle-result and help windows and close each with Esc, Enter and Space;
+    dialogs with Yes/No or a real choice must keep their buttons.
 83. There is Save game in the in-game Game menu but no Load game: loading a saved game meant leaving
     to the lobby first. Add Load game (Ctrl+L) beside Save in that menu so a save can be opened
     straight from the map or end screen.

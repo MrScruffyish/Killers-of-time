@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "client/Art.h"
+#include "client/Dialogs.h"
 #include "core/content/ContentRegistry.h"
 
 namespace kot::client {
@@ -198,6 +199,7 @@ BattleResultDialog::BattleResultDialog(const core::ContentRegistry* content, con
     buttons->addWidget(ok);
     buttons->addStretch(1);
     layout->addLayout(buttons);
+    makeSingleAnswerDismissable(this);
 }
 
 }  // namespace kot::client

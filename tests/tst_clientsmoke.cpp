@@ -34,6 +34,7 @@
 #include "client/ConnectPage.h"
 #include "client/BattleResultDialog.h"
 #include "client/BattleView.h"
+#include "client/Dialogs.h"
 #include "client/GamePage.h"
 #include "client/HeroDialog.h"
 #include "client/MainWindow.h"
@@ -1854,6 +1855,20 @@ private slots:
 
         GameOverDialog noNext(v, QStringLiteral("Victory!"), nullptr, false);
         QVERIFY(!noNext.findChild<QPushButton*>(QStringLiteral("continueCampaignButton")));
+    }
+
+    void singleAnswerDialogsCloseWithTheKeyboard() {
+        for (const Qt::Key key : {Qt::Key_Escape, Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
+            QMessageBox box(QMessageBox::Information, QStringLiteral("Notice"), QStringLiteral("Just an OK button."),
+                            QMessageBox::Ok);
+            makeSingleAnswerDismissable(&box);
+            QSignalSpy finished(&box, &QDialog::finished);
+            box.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&box));
+            QTest::keyClick(&box, key);
+            QCOMPARE(finished.count(), 1);
+            QVERIFY(!box.isVisible());
+        }
     }
 
     // The battle that wins a chapter can also level the hero up. The level-up

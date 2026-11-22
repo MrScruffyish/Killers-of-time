@@ -1,4 +1,5 @@
 #include "client/GamePage.h"
+#include "client/Dialogs.h"
 #include "client/TextLine.h"
 #include "net/ActionTiming.h"
 #include "core/content/IdJson.h"
@@ -775,6 +776,7 @@ void GamePage::onViewChanged() {
     if (first && !m_view.intro.isEmpty()) {
         auto* box = new QMessageBox(QMessageBox::NoIcon, tr("The story"), m_view.intro, QMessageBox::Ok, this);
         box->setObjectName("storyBox");
+        makeSingleAnswerDismissable(box);
         box->setAttribute(Qt::WA_DeleteOnClose);
         box->setModal(false);
         box->show();
@@ -796,6 +798,7 @@ void GamePage::onViewChanged() {
             if (m_view.weekEventName != QLatin1String("A quiet week")) {
                 auto* box = new QMessageBox(QMessageBox::Information, tr("A new week"), text, QMessageBox::Ok, this);
                 box->setObjectName("weekEventBox");
+                makeSingleAnswerDismissable(box);
                 box->setAttribute(Qt::WA_DeleteOnClose);
                 box->setModal(false);
                 box->show();
@@ -1171,6 +1174,7 @@ void GamePage::announceEnd(const GameView& before) {
     }
     auto* box = new QMessageBox(QMessageBox::Information, title, text, QMessageBox::Ok, this);
     box->setAttribute(Qt::WA_DeleteOnClose);
+    makeSingleAnswerDismissable(box);
     box->setModal(false);
     box->show();
 }
@@ -1284,6 +1288,7 @@ void GamePage::showGoal() {
     QMessageBox box(QMessageBox::Information, tr("Scenario goal"), text, QMessageBox::Ok, this);
     box.setTextFormat(Qt::RichText);
     box.setObjectName(QStringLiteral("goalDialog"));
+    makeSingleAnswerDismissable(&box);
     box.exec();
 }
 

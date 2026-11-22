@@ -8,6 +8,8 @@ add_library(kot_client_lib STATIC
     ArtPaths.h
     TextLine.h
     Art.cpp
+    Dialogs.h
+    Dialogs.cpp
     Toast.cpp
     GameOverDialog.cpp
     GameOverDialog.h

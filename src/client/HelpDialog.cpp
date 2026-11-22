@@ -1,5 +1,7 @@
 #include "client/HelpDialog.h"
 
+#include "client/Dialogs.h"
+
 #include <QDialogButtonBox>
 #include <QTextBrowser>
 #include <QVBoxLayout>
@@ -19,6 +21,7 @@ HelpDialog::HelpDialog(QWidget* parent) : QDialog(parent) {
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
+    makeSingleAnswerDismissable(this);
 }
 
 QString HelpDialog::helpHtml() {

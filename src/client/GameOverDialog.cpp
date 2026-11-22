@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "client/Dialogs.h"
 #include "client/Settings.h"
 
 namespace kot::client {
@@ -230,6 +231,7 @@ GameOverDialog::GameOverDialog(const GameView& view, const QString& text, QWidge
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     buttons->addWidget(close);
     v->addLayout(buttons);
+    if (!canContinue) makeSingleAnswerDismissable(this);  // two buttons offer a real choice
 }
 
 }  // namespace kot::client
