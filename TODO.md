@@ -29,10 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-67. Enemy heroes should move to attack you when you come into their zone of control, even
-    when your army is stronger; standing close outside the zone still leaves them idle.
-67.1 **MANUAL**: run `make test`; the weaker-side response is covered by a unit test. Then
-    walk a hero next to an enemy and check it comes to attack instead of holding back.
 68. Balance: in the Codex ch1 autosaves the AI took all three gold mines (1000 gold/day
     each) and out-earned the player 7:1 by day 16. Cut gold mine income so losing the mine
     race is not an instant loss, and extend the town hall upgrade chain with gold-producing
@@ -105,3 +101,5 @@ file or link later).
     controls immediately instead of waiting for the server round trip.
 66. Loading a saved game failed with "explored: '<team>' is not a team in this game":
     starting a scenario kept fog memory for its original teams after remapping them.
+67. Enemy heroes should move to attack you when you come into their zone of control, even
+    when your army is stronger; standing close outside the zone still leaves them idle.
