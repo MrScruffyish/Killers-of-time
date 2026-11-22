@@ -40,6 +40,10 @@ int main(int argc, char* argv[]) {
     QCommandLineOption resumeOption(QStringLiteral("resume"),
                                     QStringLiteral("Go on with the newest saved game (after a restart): it waits for the players, "
                                                    "who get their seats back when they connect."));
+    QCommandLineOption autosavesOption(QStringLiteral("autosaves"),
+                                       QStringLiteral("Initial lobby setting: autosaves kept per day, 0-100 (default 5). "
+                                                      "Useful for playtests that inspect saves later."),
+                                       QStringLiteral("count"));
     QCommandLineOption tlsOption(QStringLiteral("tls"),
                                  QStringLiteral("Encrypt connections with TLS. A self-signed certificate is made in the app data "
                                                 "folder when there is none (needs openssl once). Clients must pick TLS too."));
@@ -54,6 +58,7 @@ int main(int argc, char* argv[]) {
                                                        "allowed tokens, anyone may connect. A client's token is in its Game menu."),
                                         QStringLiteral("token"));
     parser.addOption(resumeOption);
+    parser.addOption(autosavesOption);
     parser.addOption(tlsOption);
     parser.addOption(tlsCertOption);
     parser.addOption(tlsKeyOption);
@@ -95,6 +100,11 @@ int main(int argc, char* argv[]) {
         qCritical("Invalid --saves-max-mb: %s", qPrintable(parser.value(savesMaxOption)));
         return 2;
     }
+    if (parser.isSet(autosavesOption)) config.autosaves = parser.value(autosavesOption).toInt(&ok);
+    if (!ok || config.autosaves < 0 || config.autosaves > 100) {
+        qCritical("Invalid --autosaves: %s (0 to 100)", qPrintable(parser.value(autosavesOption)));
+        return 2;
+    }
 
     const QString dataDir = kot::core::findDataDirectory(config.dataDir);
     if (dataDir.isEmpty()) {
@@ -117,6 +127,7 @@ int main(int argc, char* argv[]) {
         : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/saves");
     server.setSaveDir(saves);
     server.setSaveLimitBytes(qint64(config.savesMaxMB) * 1024 * 1024);
+    server.setDefaultAutosaves(config.autosaves);
     qCInfo(lcKotServer) << "Saved games go to" << saves
                         << (config.savesMaxMB > 0 ? QStringLiteral("(at most %1 MB)").arg(config.savesMaxMB) : QStringLiteral("(no size limit)"));
     if (!config.allowedGameTokens.isEmpty()) {

@@ -26,6 +26,12 @@ Lobby::Lobby(QStringList races, QStringList aiProfiles, int slotCount)
     if (m_aiProfiles.isEmpty()) m_aiProfiles << QStringLiteral("passive");
     slotCount = std::clamp(slotCount, 2, net::kMaxSlots);
     for (int i = 0; i < slotCount; ++i) m_state.slotList.append(freshSlot(i));
+    m_state.settings.autosaves = m_defaultAutosaves;
+}
+
+void Lobby::setDefaultAutosaves(int count) {
+    m_defaultAutosaves = std::clamp(count, 0, 100);
+    m_state.settings.autosaves = m_defaultAutosaves;
 }
 
 SlotInfo Lobby::freshSlot(int index) const {
@@ -147,6 +153,7 @@ void Lobby::reset() {
     const QList<LobbyMember> members = m_state.members;
     m_state = net::LobbyState();
     m_state.members = members;
+    m_state.settings.autosaves = m_defaultAutosaves;
     for (int i = 0; i < 4; ++i) m_state.slotList.append(freshSlot(i));
     for (const LobbyMember& m : members) {
         for (const SlotInfo& s : m_state.slotList) {

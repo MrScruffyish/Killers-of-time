@@ -259,6 +259,7 @@ void MainWindow::hostLocalGame(quint16 port, const QString& name, bool tls, bool
     if (m_serverProcess.state() == QProcess::NotRunning) {
         m_serverProcess.setProcessChannelMode(QProcess::ForwardedChannels);
         QStringList args{QStringLiteral("--port"), QString::number(port)};
+        if (m_serverAutosaves > 0) args << QStringLiteral("--autosaves") << QString::number(m_serverAutosaves);
         if (tls) args << QStringLiteral("--tls");
         m_serverProcess.start(exe, args);
         if (!m_serverProcess.waitForStarted(3000)) {

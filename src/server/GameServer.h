@@ -33,6 +33,8 @@ public:
     quint16 port() const;
     int clientCount() const { return static_cast<int>(m_clients.size()); }
     const Lobby& lobby() const { return m_lobby; }
+    // Initial autosaves for new games (0-100); the lobby can still change them.
+    void setDefaultAutosaves(int count) { m_lobby.setDefaultAutosaves(count); }
     // Encrypts all connections with TLS, using this certificate and key (PEM files).
     // Call before start(); false (and why) when they cannot be read.
     bool setTls(const QString& certPath, const QString& keyPath, QString* error = nullptr);

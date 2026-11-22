@@ -21,6 +21,10 @@ public:
     explicit MainWindow(QWidget* parent = nullptr);
     ~MainWindow() override;
 
+    // Playtest helper: pass --autosaves N to local servers started by this client,
+    // so a campaign can keep saves for later inspection (the lobby hides that setting).
+    void setLocalServerAutosaves(int count) { m_serverAutosaves = count; }
+
     // `gameToken` empty: use the one this computer keeps for that server (make one the
     // first time). A token typed in is kept for the server, so it can be used again.
     // `hotSeat`: the lobby starts with a second human at this computer (first connect only).
@@ -54,6 +58,7 @@ private:
     bool m_sizeRestored = false;
     bool m_loadAfterConnect = false;  // this connection was started from "Load game"
     int m_startLoadSeq = 0;  // reply to our list_saves, showing the list on the start screen
+    int m_serverAutosaves = 0;  // >0: pass --autosaves N to a server this client starts
 
     core::ContentRegistry m_content;
     const core::ContentRegistry* m_previousArtContent = nullptr;  // restored when this window closes

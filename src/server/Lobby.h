@@ -69,6 +69,9 @@ public:
     // Scenario ids the host may choose (setSettings "scenario"; empty = random map).
     void setScenarioIds(QStringList ids) { m_scenarioIds = std::move(ids); }
     void setCampaignIds(QStringList ids) { m_campaignIds = std::move(ids); }
+    // Initial autosaves for a fresh setup (and after reset); 0-100. A host may still
+    // change the value with setSettings. The server sets this from its config.
+    void setDefaultAutosaves(int count);
 
 private:
     LobbyResult configureSlots(int count, bool campaign);
@@ -82,6 +85,7 @@ private:
     QStringList m_aiProfiles;
     QStringList m_scenarioIds;
     QStringList m_campaignIds;
+    int m_defaultAutosaves = 5;
     net::LobbyState m_state;
 };
 

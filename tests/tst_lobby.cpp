@@ -337,6 +337,19 @@ private slots:
         QCOMPARE(lobby.setMapSlots().code, QString("already_started"));
     }
 
+    void serverAutosaveDefaultSurvivesHostEditsAndReset() {
+        QCOMPARE(lobby.state().settings.autosaves, 5);
+        lobby.setDefaultAutosaves(100);
+        QCOMPARE(lobby.state().settings.autosaves, 100);
+        lobby.setDefaultAutosaves(200);  // clamped to the protocol limit
+        QCOMPARE(lobby.state().settings.autosaves, 100);
+        QVERIFY(lobby.addMember(1, "Ann").ok);
+        QVERIFY(lobby.setSettings(1, {{"autosaves", 7}}).ok);
+        QCOMPARE(lobby.state().settings.autosaves, 7);
+        lobby.reset();
+        QCOMPARE(lobby.state().settings.autosaves, 100);
+    }
+
     void resetReturnsToAFreshSetup() {
         lobby.addMember(1, "Ann");
         lobby.addMember(2, "Bob");

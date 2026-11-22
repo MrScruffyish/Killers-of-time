@@ -565,6 +565,7 @@ private slots:
         };
         const QString tokenA(64, QLatin1Char('a')), tokenB(64, QLatin1Char('b'));
         write(QJsonDocument(QJsonObject{{"port", 4000}, {"saves", "/tmp/x"}, {"savesMaxMB", 250},
+                                        {"autosaves", 100},
                                         {"allowedGameTokens", QJsonArray{tokenA, tokenB}}})
                   .toJson());
         kot::server::ServerConfig c;
@@ -573,6 +574,7 @@ private slots:
         QCOMPARE(c.port, 4000);
         QCOMPARE(c.saveDir, QString("/tmp/x"));
         QCOMPARE(c.savesMaxMB, 250);
+        QCOMPARE(c.autosaves, 100);
         QCOMPARE(c.allowedGameTokens, QStringList({tokenA, tokenB}));
         QVERIFY(c.dataDir.isEmpty());
         write(R"({"port": 4000, "savesMax": 250})");  // unknown field

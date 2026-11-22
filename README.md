@@ -81,17 +81,24 @@ backtrace to `~/.local/share/KillersOfTime/crash.log`, shared by all builds. Kee
 build for playing: it runs at full speed but still has the debug symbols that make those
 backtraces name functions and lines.
 
+`./playtest.sh` does the same for a manual playtest and more: it refreshes the play build,
+starts the client with verbose logging into `playtest-<time>.log`, and tells the local server to
+keep 100 autosaves. Campaign mode hides the lobby's autosaves control, so this is the easy way
+to keep a whole campaign for later inspection with `kot_saveview`. Set `AUTOSAVES=N` to keep a
+different number (0 = none). Saves go to `~/.local/share/kot_server/saves`.
+
 ### Server settings
 `kot_server` reads `~/.config/KillersOfTime/server.json` when it exists (or the file given
 with `--config <file>`), strict JSON, every field optional:
 ```json
 { "port": 45454, "data": "/path/to/data", "saves": "/path/to/saves", "savesMaxMB": 500, "resume": true,
-  "tls": false, "tlsCert": "/path/to/cert.pem", "tlsKey": "/path/to/key.pem",
+  "autosaves": 100, "tls": false, "tlsCert": "/path/to/cert.pem", "tlsKey": "/path/to/key.pem",
   "allowedGameTokens": ["<64 hex digits>", "<another>"] }
 ```
 The command line overrides it: `--port`, `--data`, `--saves`, `--saves-max-mb`, `--resume`,
-`--tls`, `--tls-cert`, `--tls-key`, `--allow-token <token>` (repeatable; its tokens are
-allowed in addition to those in the file).
+`--autosaves`, `--tls`, `--tls-cert`, `--tls-key`, `--allow-token <token>` (repeatable; its tokens are
+allowed in addition to those in the file). `autosaves` (0-100, default 5) is the lobby's initial
+value; the host can still change it before starting a map game.
 `resume`: at start the server goes on with the newest saved game and waits for the players
 (autosaves happen every day, so a restarted server loses at most the current day).
 `allowedGameTokens`: only let in clients with one of these game tokens (a client shows its

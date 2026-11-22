@@ -35,6 +35,7 @@ bool ServerConfig::load(const QString& path, bool mustExist, QStringList* errors
     dataDir = r.optionalString(QStringLiteral("data"), dataDir);
     saveDir = r.optionalString(QStringLiteral("saves"), saveDir);
     savesMaxMB = r.optionalInt(QStringLiteral("savesMaxMB"), savesMaxMB, 0, 10000000);
+    autosaves = r.optionalInt(QStringLiteral("autosaves"), autosaves, 0, 100);
     resume = r.optionalBool(QStringLiteral("resume"), resume);
     tls = r.optionalBool(QStringLiteral("tls"), tls);
     tlsCert = r.optionalString(QStringLiteral("tlsCert"), tlsCert);

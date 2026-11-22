@@ -29,6 +29,11 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+71. Add `playtest.sh`: build the play variant, run the client with a timestamped log, and start
+    its local server with 100 autosaves so a whole campaign can be inspected afterwards.
+71.1 **MANUAL**: run `make test`; the server config, lobby default and reset are covered by
+    tests. Then run `./playtest.sh`, play a campaign and check the log file and the autosaves in
+    `~/.local/share/kot_server/saves`.
 
 ## TBD
 

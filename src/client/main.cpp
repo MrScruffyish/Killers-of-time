@@ -1,5 +1,6 @@
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDebug>
 #include <QProxyStyle>
 
 #include "client/Art.h"
@@ -32,13 +33,25 @@ int main(int argc, char* argv[]) {
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption noSound(QStringLiteral("no-sound"), QStringLiteral("No sound at all (the audio system is not opened)."));
+    QCommandLineOption autosaves(QStringLiteral("server-autosaves"),
+                                 QStringLiteral("Start local servers keeping this many autosaves per day (0-100); "
+                                                "useful for playtests."),
+                                 QStringLiteral("count"));
     parser.addOption(noSound);
+    parser.addOption(autosaves);
     parser.process(app);
     // --no-sound (or KOT_NO_SOUND=1): never touch the audio system.
     if (parser.isSet(noSound)) kot::client::sound::disableForThisRun();
     app.setStyle(new QuickTips);  // the application owns it
     app.setStyleSheet(kot::client::art::styleSheet());
     kot::client::MainWindow window;
+    bool ok = true;
+    const int keep = parser.isSet(autosaves) ? parser.value(autosaves).toInt(&ok) : 0;
+    if (!ok || keep < 0 || keep > 100) {
+        qCritical("Invalid --server-autosaves: %s (0 to 100)", qPrintable(parser.value(autosaves)));
+        return 2;
+    }
+    window.setLocalServerAutosaves(keep);
     window.show();
     return app.exec();
 }
