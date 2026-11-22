@@ -29,11 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-69. Capitals should earn extra gold. Give each player's first town a Palace: a grant-only
-    building with an income effect, so the bonus shows up in the town screen and is earned
-    by whoever holds the capital, not bought in ordinary towns.
-69.1 **MANUAL**: run `make test`; the Palace grant, its income, and its absence from the build
-    list are covered by unit tests. Then check the capital town screen shows the extra income.
 
 ## TBD
 
@@ -101,3 +96,6 @@ file or link later).
     each) and out-earned the player 7:1 by day 16. Cut gold mine income so losing the mine
     race is not an instant loss, and extend the town hall upgrade chain with gold-producing
     buildings so developing towns is the main way to grow an economy.
+69. Capitals should earn extra gold. Give each player's first town a Palace: a grant-only
+    building with an income effect, so the bonus shows up in the town screen and is earned
+    by whoever holds the capital, not bought in ordinary towns.
