@@ -12,6 +12,7 @@
 #include "core/battle/Battle.h"
 #include "core/rules/Campaign.h"
 #include "core/rules/Movement.h"
+#include "core/rules/Victory.h"
 
 #include "core/model/GameState.h"
 #include "net/LobbyTypes.h"
@@ -53,7 +54,7 @@ public:
     void startFromState(core::GameState state);
     bool active() const { return m_active; }
     bool gameOver() const { return gameOutcome(m_state, m_content).over; }
-    bool campaignWon() const { return m_campaignResult == QLatin1String("won"); }
+    bool campaignWon() const { return m_campaignResult == QStringLiteral("won"); }
 
     core::GameState& state() { return m_state; }
     const core::GameState& state() const { return m_state; }
