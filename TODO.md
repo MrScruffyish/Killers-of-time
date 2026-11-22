@@ -29,10 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-66. Loading a saved game failed with "explored: '<team>' is not a team in this game":
-    starting a scenario kept fog memory for its original teams after remapping them.
-66.1 **MANUAL**: run `make test`; the scenario save round-trip and stale-save tolerance are
-    covered. Then load the newest saved game again and check it opens.
 67. Enemy heroes should move to attack you when you come into their zone of control, even
     when your army is stronger; standing close outside the zone still leaves them idle.
 67.1 **MANUAL**: run `make test`; the weaker-side response is covered by a unit test. Then
@@ -107,3 +103,5 @@ file or link later).
     carried hero a page/spell that lasts into later chapters.
 65. Switching from scenario to campaign in game setup is slow: hide the other setup
     controls immediately instead of waiting for the server round trip.
+66. Loading a saved game failed with "explored: '<team>' is not a team in this game":
+    starting a scenario kept fog memory for its original teams after remapping them.
