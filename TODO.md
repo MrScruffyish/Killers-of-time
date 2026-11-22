@@ -29,11 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-65. Switching from scenario to campaign in game setup is slow: hide the other setup
-    controls immediately instead of waiting for the server round trip.
-65.1 **MANUAL**: run `make test`; the immediate hide/show is covered by a unit test. Then
-    switch between map and campaign in the Solo Play lobby and check the controls vanish
-    and reappear as soon as you click.
 66. Loading a saved game failed with "explored: '<team>' is not a team in this game":
     starting a scenario kept fog memory for its original teams after remapping them.
 66.1 **MANUAL**: run `make test`; the scenario save round-trip and stale-save tolerance are
@@ -110,3 +105,5 @@ file or link later).
     Carry the state in progress, apply/award it at chapter boundaries, and show the story in-game.
 64. Ship the Codex campaign: a spell-research storyline where each won chapter teaches the
     carried hero a page/spell that lasts into later chapters.
+65. Switching from scenario to campaign in game setup is slow: hide the other setup
+    controls immediately instead of waiting for the server round trip.
