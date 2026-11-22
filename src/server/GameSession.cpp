@@ -333,7 +333,9 @@ QJsonObject GameSession::viewFor(PlayerId player) const {
     }
     if (m_lastBattle.contains(player)) view.insert("lastBattle", m_lastBattle.value(player));
     if (!m_campaign.isEmpty()) {
-        QJsonObject c{{"name", m_campaignName}, {"chapter", m_campaignChapter + 1}, {"chapters", m_campaignChapters}};
+        QJsonObject c{{"id", m_campaign}, {"name", m_campaignName},
+                      {"chapter", m_campaignChapter + 1}, {"chapters", m_campaignChapters}};
+        if (m_campaignChapter + 1 < m_campaignChapters) c.insert("nextChapter", m_campaignChapter + 2);
         if (!m_campaignResult.isEmpty()) c.insert("result", m_campaignResult);
         if (!m_campaignLegacy.empty()) {
             c.insert("title", m_campaignLegacy.title);

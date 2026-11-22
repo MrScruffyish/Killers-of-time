@@ -1100,18 +1100,24 @@ QString GamePage::eliminationMessage(const GameView& before, const GameView& aft
 
 void GamePage::announceEnd(const GameView& before) {
     const ViewPlayer* me = m_view.player(m_view.you);
+    const bool iWon = me && m_view.winnerTeam == me->team;
+    const int nextChapter = m_view.campaign.value(QStringLiteral("nextChapter")).toInt();
+    const bool canContinue = iWon && nextChapter > 0 && m_client->isHost();
     QString text = eliminationMessage(before, m_view);
     if (m_view.gameOver && !m_announcedGameOver) {
         m_announcedGameOver = true;
-        text = (me && m_view.winnerTeam == me->team) ? tr("Victory! Your team has won the game.")
-                                                     : tr("Game over. Your team has lost.");
+        text = iWon ? tr("Victory! Your team has won the game.")
+                    : tr("Game over. Your team has lost.");
         if (!m_view.campaign.isEmpty()) {
             const bool won = m_view.campaign["result"].toString() == "won";
             const int chapter = m_view.campaign["chapter"].toInt(), chapters = m_view.campaign["chapters"].toInt();
             text += QStringLiteral("\n\n") +
-                    (won ? (chapter < chapters ? tr("Chapter %1 of %2 is won. Your best hero continues in the next chapter: "
-                                                    "choose the campaign in the lobby again.").arg(chapter).arg(chapters)
-                                               : tr("The campaign is won!"))
+                    (won ? (canContinue ? tr("Chapter %1 of %2 is won. Press Continue to take your best hero into chapter %3.")
+                                              .arg(chapter).arg(chapters).arg(nextChapter)
+                                        : chapter < chapters ? tr("Chapter %1 of %2 is won. Your best hero continues in the next "
+                                                                 "chapter; the host can choose the campaign in the lobby again.")
+                                              .arg(chapter).arg(chapters)
+                                        : tr("The campaign is won!"))
                          : tr("Choose the campaign in the lobby to try this chapter again."));
             // Each won chapter reveals its story beat; the last one reveals the epilogue.
             if (won) {
@@ -1130,9 +1136,10 @@ void GamePage::announceEnd(const GameView& before) {
     sound::play(text.startsWith(tr("Victory")) ? sound::Effect::Fanfare : sound::Effect::Defeat);
     log(text);
     if (m_view.gameOver) {  // the end screen: who won and how it went
-        auto* end = new GameOverDialog(m_view, text, this);
+        auto* end = new GameOverDialog(m_view, text, this, canContinue);
         end->setAttribute(Qt::WA_DeleteOnClose);
         end->setModal(false);
+        connect(end, &GameOverDialog::continueCampaign, this, [this]() { m_client->continueCampaign(); });
         end->show();
         return;
     }

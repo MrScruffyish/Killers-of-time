@@ -69,6 +69,12 @@ line waiting for it, and the agent then removes them.
 77.1 **MANUAL**: run `make test`; the elimination-message cases are covered by a client test. Then
     play until a rival loses his last town and heroes and check the dialog appears once; losing
     yourself still shows the existing "Game over" dialog.
+78. Winning a campaign chapter only said to choose the campaign in the lobby again. Put a
+    "Continue to chapter N" button on the victory screen: the host starts the next chapter for
+    everyone straight away, with no trip through the lobby.
+78.1 **MANUAL**: run `make test`; the server test covers the next-chapter command and the client
+    test covers the button. Then win chapter 1 of the Codex and press the button: chapter 2 should
+    start at once with the carried hero and his learned spell.
 
 ## TBD
 

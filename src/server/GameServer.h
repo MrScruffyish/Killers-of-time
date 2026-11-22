@@ -90,6 +90,8 @@ private:
     void startGame();
     // The host left the running game: drop it and put everyone back in a fresh setup.
     void abandonGame(int replyTo);
+    // The host won a campaign chapter: record it and start the next one for everyone.
+    void continueCampaign(int clientId, const net::Message& request);
     void sendGameStates();
     // Saved games, joining a running game. Return true if the message was one of these.
     bool handleSaveOrJoin(Client& client, const net::Message& message);

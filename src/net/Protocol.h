@@ -55,6 +55,7 @@ inline const QString generateMap = QStringLiteral("generate_map");  // the host 
 inline const QString contentLists = QStringLiteral("content_lists");  // server: the scenarios and campaigns changed
 inline const QString joinGame = QStringLiteral("join_game");      // take over a free human player
 inline const QString abandonGame = QStringLiteral("abandon_game");  // host: end the game without saving and reset the lobby
+inline const QString continueCampaign = QStringLiteral("continue_campaign");  // host: start the next chapter after a win
 // server -> client
 inline const QString welcome = QStringLiteral("welcome");
 inline const QString lobbyState = QStringLiteral("lobby_state");

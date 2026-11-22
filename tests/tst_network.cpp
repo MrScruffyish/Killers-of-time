@@ -12,6 +12,7 @@
 
 #include "core/Version.h"
 #include "core/content/ContentRegistry.h"
+#include "core/rules/Campaign.h"
 #include "core/model/GameState.h"
 #include "net/Connection.h"
 #include "net/GameToken.h"
@@ -791,6 +792,53 @@ private slots:
         QCOMPARE(a->lobby().slotList[0].clientId, a->clientId());
         QCOMPARE(a->lobby().slotList[1].clientId, b->clientId());
         QCOMPARE(b->lobby().slotList[1].clientId, b->clientId());
+    }
+
+    void hostCanContinueToTheNextCampaignChapter() {
+        QTemporaryDir saves;
+        server->setContent(&content);
+        server->setSaveDir(saves.path());
+        auto a = connectClient("Ann");
+        auto b = connectClient("Bob");
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().members.size(), 2, 3000);
+        a->setSettings({{"campaign", "first_war"}});
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().slotList.size(), 2, 5000);
+
+        QSignalSpy startedA(a.get(), &LobbyClient::gameStarted);
+        a->startGame();
+        QTRY_COMPARE_WITH_TIMEOUT(startedA.count(), 1, 5000);
+        QCOMPARE(a->view()["campaign"].toObject()["chapter"].toInt(), 1);
+        QCOMPARE(a->view()["campaign"].toObject()["nextChapter"].toInt(), 2);
+
+        // End chapter one without playing it out: only Ann's team is left.
+        auto* session = server->session();
+        const kot::core::PlayerId ann = session->playerOfClient(a->clientId());
+        kot::core::GameState& gs = session->state();
+        for (const kot::core::Hero& h : QList<kot::core::Hero>(gs.heroes().values()))
+            if (h.owner != ann) {
+                gs.armies().remove(h.army);
+                gs.heroes().remove(h.id);
+            }
+        for (kot::core::Town& t : gs.towns())
+            if (t.owner != ann) t.owner = kot::core::PlayerId();
+        QVERIFY(session->gameOver());
+        session->recordCampaignResult();
+
+        QSignalSpy guestError(b.get(), &LobbyClient::errorReceived);
+        b->continueCampaign();
+        QTRY_COMPARE_WITH_TIMEOUT(guestError.count(), 1, 3000);
+        QCOMPARE(guestError.at(0).at(0).toString(), QStringLiteral("not_host"));
+        QCOMPARE(startedA.count(), 1);
+
+        QSignalSpy reply(a.get(), &LobbyClient::commandResult);
+        a->continueCampaign();
+        QTRY_VERIFY_WITH_TIMEOUT(startedA.count() == 2 && reply.count() == 1, 5000);
+        QCOMPARE(reply.at(0).at(1).toObject()["chapter"].toInt(), 2);
+        QCOMPARE(a->view()["campaign"].toObject()["chapter"].toInt(), 2);
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().slotList.size(), 3, 3000);  // three_realms
+        kot::core::CampaignProgress p;
+        QVERIFY(kot::core::loadProgress(saves.filePath("campaign_first_war.json"), &p));
+        QCOMPARE(p.next, 2);
     }
 
     void theHostMakesARandomMap() {

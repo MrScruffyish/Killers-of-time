@@ -52,6 +52,8 @@ public:
     // over (joinPlayer). Players who leave later are skipped as before.
     void startFromState(core::GameState state);
     bool active() const { return m_active; }
+    bool gameOver() const { return gameOutcome(m_state, m_content).over; }
+    bool campaignWon() const { return m_campaignResult == QLatin1String("won"); }
 
     core::GameState& state() { return m_state; }
     const core::GameState& state() const { return m_state; }

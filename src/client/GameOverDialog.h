@@ -12,12 +12,15 @@ namespace kot::client {
 class GameOverDialog : public QDialog {
     Q_OBJECT
 public:
-    GameOverDialog(const GameView& view, const QString& text, QWidget* parent = nullptr);
+    GameOverDialog(const GameView& view, const QString& text, QWidget* parent = nullptr, bool canContinue = false);
 
     // Plain-language notes on how the game went from the weekly stats: where the
     // winner pulled ahead, and whether the player hoarded instead of fielding an
     // army ("too careful"). Empty when there are no stats to go on.
     static QStringList analysis(const GameView& view);
+
+signals:
+    void continueCampaign();
 };
 
 }  // namespace kot::client

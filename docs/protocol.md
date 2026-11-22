@@ -74,11 +74,13 @@ one hero per player, neutral mines and dwellings) and sends, besides `lobby_stat
 | server -> client | `game_started` | `you` (`playerId`, `team`), `view` |
 | server -> client | `game_state` | the player's `view`, sent after every change anybody makes |
 | client -> server | `abandon_game` | host only, while a game runs: end it without saving, reset the lobby and send everyone back to setup (`command_result` with `info.abandoned` to the host, then `lobby_state` and `game_abandoned` to everyone) |
+| client -> server | `continue_campaign` | host only, after a won campaign chapter: save the chapter and start the next one for everyone (`command_result` with `info.campaign` and `info.chapter`, then a fresh `game_starting` and `game_started`) |
 | server -> client | `game_abandoned` | the host ended the game: leave the game screen; a fresh `lobby_state` follows before it |
 | server -> client | `command_result` | `replyTo`, `info` (what happened, see below), sent to the player who sent the command |
 
 Failed commands answer with `error` (`replyTo` names the request). Codes: `not_your_turn`,
-`not_a_player`, `no_game`, `bad_request` (missing/invalid fields, `message` says which),
+`not_a_player`, `no_game`, `no_campaign`, `game_not_over`, `chapter_not_won`,
+`campaign_complete`, `bad_request` (missing/invalid fields, `message` says which),
 `failed` (the rules refused, `message` says why: "not enough gold", "requires Barracks", ...),
 `unknown_message`.
 
@@ -196,7 +198,7 @@ Lobby settings also have `defeat` (host only): when a player is out: `week` (def
 Stacks in views and battle units may have `stars` (0..5, veterancy).
 
 `welcome` lists `scenarios` (`id`, `name`, `description`, `width`, `height`, `races`). Lobby settings have `scenario` (an id, empty = random map; host only).
-`welcome` also lists `campaigns` (`id`, `name`, `description`, `chapters`, `chapterIds`, `seats` (player count of each chapter), `next`); lobby settings have `campaign`. Choosing one makes the server fill every seat but the host's with AI for the current chapter. The game view has `campaign` (`name`, `chapter`, `chapters`, `result` won/lost at the end).
+`welcome` also lists `campaigns` (`id`, `name`, `description`, `chapters`, `chapterIds`, `seats` (player count of each chapter), `next`); lobby settings have `campaign`. Choosing one makes the server fill every seat but the host's with AI for the current chapter. The game view has `campaign` (`id`, `name`, `chapter`, `chapters`, `nextChapter` when another chapter follows, `result` won/lost at the end). A host who wins can send `continue_campaign` to start that next chapter straight from the end screen.
 The game view has `victory` (a short text: what wins this game).
 The game view has `weekEvent` (`id`, `name`, `description`) when an event is on.
 Random-map lobby settings also have `neutralTownPercent`, `mapDwellingPercent`, `minePercent` and `wanderingMonsterPercent` (0-400, default 100): how many free towns, map dwellings, neutral mines and roving enemy armies the generator places, as a percentage of the size-based default. A scenario ignores them; each player's capital and starting mines are unaffected.

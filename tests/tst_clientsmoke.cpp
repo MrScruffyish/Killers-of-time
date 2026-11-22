@@ -1788,6 +1788,31 @@ private slots:
         QVERIFY(GamePage::eliminationMessage(before, several).isEmpty());  // the end screen says it instead
     }
 
+    void victoryOffersTheNextChapter() {
+        GameView v;
+        v.you = 1;
+        v.winnerTeam = 1;
+        v.gameOver = true;
+        v.campaign = {{QStringLiteral("id"), QStringLiteral("first_war")},
+                      {QStringLiteral("chapter"), 1},
+                      {QStringLiteral("chapters"), 2},
+                      {QStringLiteral("result"), QStringLiteral("won")},
+                      {QStringLiteral("nextChapter"), 2}};
+
+        GameOverDialog withNext(v, QStringLiteral("Victory!"), nullptr, true);
+        withNext.show();
+        auto* next = withNext.findChild<QPushButton*>(QStringLiteral("continueCampaignButton"));
+        QVERIFY(next);
+        QCOMPARE(next->text(), QStringLiteral("Continue to chapter 2"));
+        QSignalSpy spy(&withNext, &GameOverDialog::continueCampaign);
+        next->click();
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(!withNext.isVisible());
+
+        GameOverDialog noNext(v, QStringLiteral("Victory!"), nullptr, false);
+        QVERIFY(!noNext.findChild<QPushButton*>(QStringLiteral("continueCampaignButton")));
+    }
+
     void playThroughTheClient() {
         QTemporaryDir saves;  // Ctrl+S below needs somewhere to write the save
         server::GameServer server({"humans"}, {"passive"});

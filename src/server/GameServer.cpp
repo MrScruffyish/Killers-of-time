@@ -366,6 +366,9 @@ void GameServer::handleLobbyMessage(Client& client, const Message& message) {
         else
             abandonGame(message.seq);
         return;  // abandonGame() tells every client to go back to setup
+    } else if (message.type == net::msg::continueCampaign) {
+        continueCampaign(id, message);
+        return;
     } else if (m_session && m_session->active()) {
         const qint64 started = net::timing::now();
         const CommandResult command = m_session->handle(id, message);
@@ -471,6 +474,64 @@ void GameServer::abandonGame(int replyTo) {
         if (c.greeted) c.connection->send(gone);
     }
     qCInfo(lcKotServer) << "The host abandoned the game; everyone is back in the lobby";
+}
+
+void GameServer::continueCampaign(int clientId, const net::Message& request) {
+    Client& client = m_clients[clientId];
+    if (!m_session || !m_session->active()) {
+        sendError(client, "no_game", "there is no game to continue", request.seq);
+        return;
+    }
+    if (clientId != m_lobby.hostId()) {
+        sendError(client, "not_host", "only the host can start the next chapter", request.seq);
+        return;
+    }
+    const QString campaign = m_session->campaignId();
+    if (campaign.isEmpty()) {
+        sendError(client, "no_campaign", "this game is not a campaign", request.seq);
+        return;
+    }
+    if (!m_session->gameOver()) {
+        sendError(client, "game_not_over", "finish this chapter first", request.seq);
+        return;
+    }
+    m_session->recordCampaignResult();  // safe to call again: it remembers having saved
+    if (!m_session->campaignWon()) {
+        sendError(client, "chapter_not_won", "a lost chapter must be tried again", request.seq);
+        return;
+    }
+
+    core::CampaignDef def;
+    if (!core::loadCampaign(m_session->contentFile("campaigns", campaign), &def, nullptr)) {
+        sendError(client, "failed", "the campaign cannot be loaded", request.seq);
+        return;
+    }
+    core::CampaignProgress progress;
+    const QString path = QDir(m_saveDir).filePath("campaign_" + campaign + ".json");
+    if (!core::loadProgress(path, &progress) || progress.campaign != campaign ||
+        progress.next <= m_session->campaignChapter()) {
+        sendError(client, "chapter_not_won", "there is no saved progress for this chapter", request.seq);
+        return;
+    }
+    if (progress.next >= def.scenarios.size()) {
+        sendError(client, "campaign_complete", "the campaign is already won", request.seq);
+        return;
+    }
+
+    // The lobby keeps the campaign choice: just widen it for the next chapter's seats
+    // and start again. Everyone gets a fresh game_started with the same seats they hold.
+    m_lobby.cancelStart();
+    LobbyResult result = m_lobby.setSettings(clientId, {{"campaign", campaign}});
+    if (result.ok) result = m_lobby.setCampaignSeats(campaignSeats(campaign));
+    if (result.ok) result = m_lobby.start(clientId);
+    if (!result.ok) {
+        sendError(client, result.code, result.message, request.seq);
+        return;
+    }
+
+    reply(client, request, {{"campaign", campaign}, {"chapter", progress.next + 1}});
+    qCInfo(lcKotServer) << "Continuing" << campaign << "at chapter" << progress.next + 1;
+    startGame();
 }
 
 void GameServer::autosave() {

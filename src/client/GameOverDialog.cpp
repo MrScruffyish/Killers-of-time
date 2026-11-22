@@ -1,6 +1,7 @@
 #include "client/GameOverDialog.h"
 
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QJsonObject>
 #include <QLabel>
 #include <QPainter>
@@ -168,7 +169,7 @@ QStringList GameOverDialog::analysis(const GameView& view) {
     return out;
 }
 
-GameOverDialog::GameOverDialog(const GameView& view, const QString& text, QWidget* parent) : QDialog(parent) {
+GameOverDialog::GameOverDialog(const GameView& view, const QString& text, QWidget* parent, bool canContinue) : QDialog(parent) {
     setObjectName("gameOverDialog");
     setWindowTitle(tr("Game over"));
     resize(760, 600);
@@ -212,10 +213,23 @@ GameOverDialog::GameOverDialog(const GameView& view, const QString& text, QWidge
     grid->addWidget(new StatChart(view, "mines", tr("Mines"), this), 1, 0);
     grid->addWidget(new StatChart(view, "gold", tr("Gold in the treasury"), this), 1, 1);
     v->addLayout(grid, 1);
+    auto* buttons = new QHBoxLayout();
+    buttons->addStretch(1);
+    if (canContinue) {
+        auto* next = new QPushButton(tr("Continue to chapter %1").arg(view.campaign.value(QStringLiteral("nextChapter")).toInt()), this);
+        next->setObjectName(QStringLiteral("continueCampaignButton"));
+        next->setMinimumSize(180, 36);
+        connect(next, &QPushButton::clicked, this, [this]() {
+            accept();
+            emit continueCampaign();
+        });
+        buttons->addWidget(next);
+    }
     auto* close = new QPushButton(tr("Close"), this);
     close->setMinimumSize(120, 36);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
-    v->addWidget(close, 0, Qt::AlignRight);
+    buttons->addWidget(close);
+    v->addLayout(buttons);
 }
 
 }  // namespace kot::client
