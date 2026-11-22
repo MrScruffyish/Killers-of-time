@@ -93,6 +93,8 @@ private:
     void replan();
     void updatePointer();
     void applyCentre(QPointF world);
+    struct Walk;
+    static QPointF walkTile(const Walk& walk);
     void edgeScroll();
     void drawPlan(QPainter& p, const MovePlan& plan, bool pinned) const;
     QColor ownerColor(int owner) const;
@@ -151,6 +153,7 @@ private:
         double progress = 0;  // steps done, with the fraction of the current one
         QList<ViewObject> pickups;  // treasures taken at the end, drawn until he arrives
         double slowness = 1.0;      // from the speed setting: 2 slow, 1 normal, 0.5 fast
+        bool follow = false;        // an enemy reappearing from the dark: keep the camera on him
     };
 
 public:
@@ -158,6 +161,8 @@ public:
     enum class WalkSpeed { Slow = 0, Normal = 1, Fast = 2, Instant = 3 };
     static WalkSpeed walkSpeed(bool own);
     static void setWalkSpeed(bool own, WalkSpeed speed);
+    // True while a hero that came back into sight is walking and the map follows him.
+    bool isFollowingWalk(int heroId) const;
 
 private:
     QHash<int, Walk> m_walks;

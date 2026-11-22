@@ -72,6 +72,10 @@ MapView::MapView(const core::ContentRegistry* content, QWidget* parent)
             Walk& w = it.value();
             const double perStep = std::min(0.09, 1.2 / std::max<qsizetype>(1, w.steps.size() - 1)) * w.slowness;
             w.progress += dt / perStep;
+            if (w.follow) {
+                m_wantCentre = walkTile(w);
+                applyCentre(*m_wantCentre);
+            }
             if (w.progress >= w.steps.size() - 1) it = m_walks.erase(it);
             else ++it;
         }
@@ -89,20 +93,36 @@ MapView::MapView(const core::ContentRegistry* content, QWidget* parent)
 void MapView::setView(const GameView& view) {
     const int groundBefore = m_groundVersion;
     // Heroes that moved walk there: along the route that was shown for them, else
-    // in a straight line (other players' heroes).
+    // in a straight line. A hero that was out of sight walks in from the last tile
+    // we saw, and the map follows an enemy returning like that.
     if (m_view.width == view.width && m_view.height == view.height) {
         for (const ViewHero& h : view.heroes) {
             const ViewHero* before = m_view.hero(h.id);
-            if (!before || before->pos == h.pos) continue;
-            QList<core::Pos> steps{before->pos};
-            const MovePlan& route = (h.id == m_selectedHero && m_routePlan.found) ? m_routePlan : m_plan;
-            const qsizetype end = route.found ? route.steps.indexOf(h.pos) : -1;
-            if (h.id == m_selectedHero && end >= 0) steps.append(route.steps.mid(0, end + 1));
-            else steps.append(h.pos);
-            if (std::max(std::abs(h.pos.x - before->pos.x), std::abs(h.pos.y - before->pos.y)) > 30) continue;  // a jump
+            core::Pos from;
+            bool fromMemory = false;
+            if (before) {
+                if (before->pos == h.pos) continue;
+                from = before->pos;
+            } else {
+                const auto remembered = view.heroMemory.constFind(h.id);
+                if (remembered == view.heroMemory.cend() || *remembered == h.pos) continue;
+                from = *remembered;
+                fromMemory = true;
+            }
+            QList<core::Pos> steps{from};
+            if (!fromMemory) {
+                const MovePlan& route = (h.id == m_selectedHero && m_routePlan.found) ? m_routePlan : m_plan;
+                const qsizetype end = route.found ? route.steps.indexOf(h.pos) : -1;
+                if (h.id == m_selectedHero && end >= 0) steps.append(route.steps.mid(0, end + 1));
+                else steps.append(h.pos);
+            } else {
+                steps.append(h.pos);
+            }
+            if (std::max(std::abs(h.pos.x - from.x), std::abs(h.pos.y - from.y)) > 30) continue;  // a jump
             const WalkSpeed speed = walkSpeed(h.owner == view.you);
             if (speed == WalkSpeed::Instant) continue;
-            Walk walk{steps, 0.0, {}, speed == WalkSpeed::Slow ? 2.2 : speed == WalkSpeed::Fast ? 0.45 : 1.0};
+            Walk walk{steps, 0.0, {}, speed == WalkSpeed::Slow ? 2.2 : speed == WalkSpeed::Fast ? 0.45 : 1.0,
+                      fromMemory && h.owner != view.you};
             // What the hero picks up at the end stays on the map until he gets there.
             for (const ViewObject& o : m_view.objects) {
                 bool still = false;
@@ -176,6 +196,20 @@ MapView::WalkSpeed MapView::walkSpeed(bool own) {
 
 void MapView::setWalkSpeed(bool own, WalkSpeed speed) {
     QSettings().setValue(own ? QStringLiteral("map/ownWalkSpeed") : QStringLiteral("map/otherWalkSpeed"), int(speed));
+}
+
+bool MapView::isFollowingWalk(int heroId) const {
+    const auto it = m_walks.constFind(heroId);
+    return it != m_walks.cend() && it->follow;
+}
+
+QPointF MapView::walkTile(const Walk& walk) {
+    if (walk.steps.isEmpty()) return {};
+    if (walk.steps.size() == 1) return {walk.steps.first().x + 0.5, walk.steps.first().y + 0.5};
+    const int i = std::clamp(int(walk.progress), 0, int(walk.steps.size()) - 2);
+    const double f = std::clamp(walk.progress - i, 0.0, 1.0);
+    const core::Pos a = walk.steps[i], b = walk.steps[i + 1];
+    return {a.x + 0.5 + (b.x - a.x) * f, a.y + 0.5 + (b.y - a.y) * f};
 }
 
 void MapView::setSelectedHero(int heroId) {

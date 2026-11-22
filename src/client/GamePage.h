@@ -89,6 +89,7 @@ private:
     QString unitName(core::UnitTypeId id) const;
     void announceEnd();
     void rememberObjects(GameView* view);
+    void rememberHeroes(GameView* view);
     void selectNextHero();
     void castAdventureSpell();  // victory / defeat messages, once each
     QString describeBattle(const QJsonObject& battle) const;
@@ -127,6 +128,7 @@ private:
         QList<ViewMine> mines;
         QList<ViewDwelling> dwellings;
         QList<ViewObject> objects;
+        QHash<int, core::Pos> heroPositions;  // last seen, for walks back into sight
     };
     QHash<int, Memory> m_memory;
     QWidget* m_curtain = nullptr;  // hot-seat: hides the game while it is handed over

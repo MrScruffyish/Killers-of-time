@@ -689,6 +689,7 @@ void GamePage::onViewChanged() {
         showHandover(next ? next->name : tr("the next player"), next ? QColor(next->color) : QColor("#999999"));
     }
     rememberObjects(&view);
+    rememberHeroes(&view);
     // In a battle: a stack gone from the field is written down (the rest is seen there).
     if (m_view.battle.present && view.battle.present && !handover) {
         for (const ViewBattleUnit& old : m_view.battle.units) {
@@ -1144,6 +1145,14 @@ void GamePage::rememberObjects(GameView* view) {
     keep(m.mines, view->mines);
     keep(m.dwellings, view->dwellings);
     keep(m.objects, view->objects);
+}
+
+// A hero seen now may have been out of sight earlier. Hand his last seen tile to
+// the map so it can show the walk back in, then remember where he stands today.
+void GamePage::rememberHeroes(GameView* view) {
+    Memory& m = m_memory[view->you];
+    view->heroMemory = m.heroPositions;
+    for (const ViewHero& h : view->heroes) m.heroPositions.insert(h.id, h.pos);
 }
 
 void GamePage::resizeEvent(QResizeEvent* event) {

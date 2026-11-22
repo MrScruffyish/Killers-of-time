@@ -91,7 +91,8 @@ QString HelpDialog::helpHtml() {
             "same for your own heroes.</li>"
             "<li>When a mine, town or dwelling is taken from another player, the log says so and a note appears on "
             "screen; walking onto an unowned one is not announced. A move you cannot see is not shown: with fog of war "
-            "or unexplored land an enemy can move out of sight.</li>"
+            "or unexplored land an enemy can move out of sight. When he comes back into sight, he walks in from the last "
+            "tile you saw and the map follows him at the <i>Other heroes move</i> speed (unless it is Instant).</li>"
             "</ul>");
 
     h += tr("<h3>Days and weeks</h3><ul>"

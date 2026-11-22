@@ -1577,6 +1577,74 @@ private slots:
                  qPrintable(QStringLiteral("seen %1 unseen %2").arg(seen).arg(unseen)));
     }
 
+    // An enemy that was out of sight walks in from his last seen tile, and the map
+    // follows him. Instant skips both the walk and the camera move.
+    void hiddenEnemyWalksBackIntoView() {
+        const int oldSpeed = QSettings().value(QStringLiteral("map/otherWalkSpeed"), 1).toInt();
+        const auto viewWithHero = [this](core::Pos pos) {
+            GameView v;
+            v.you = 2;
+            v.width = 16;
+            v.height = 4;
+            v.tiles = QList<int>(v.width * v.height, reg.terrainId(QStringLiteral("grass")).index());
+            v.visible = QByteArray(v.width * v.height, char(1));
+            ViewHero h;
+            h.id = 7;
+            h.name = QStringLiteral("Foe");
+            h.classId = reg.heroClassId(QStringLiteral("knight"));
+            h.owner = 8;
+            h.pos = pos;
+            h.army = 70;
+            v.heroes = {h};
+            return v;
+        };
+        MapView::setWalkSpeed(false, MapView::WalkSpeed::Normal);
+        {
+            MapView map(&reg);
+            map.resize(8 * 48 + 20, 4 * 48 + 20);
+            map.setTileSize(48);
+            const GameView first = viewWithHero({1, 1});
+            map.setView(first);
+            map.centerOn({1, 1});
+            GameView hidden = first;
+            hidden.heroes.clear();  // he moved where the player cannot see
+            map.setView(hidden);
+            const int xBefore = map.horizontalScrollBar()->value();
+
+            GameView back = hidden;
+            back.heroes = viewWithHero({12, 1}).heroes;
+            back.heroMemory.insert(7, {1, 1});
+            map.setView(back);
+            QVERIFY(map.isFollowingWalk(7));
+            QTest::qWait(120);
+            QVERIFY(map.horizontalScrollBar()->value() > xBefore);
+            QTRY_VERIFY_WITH_TIMEOUT(!map.isFollowingWalk(7), 5000);
+            QCOMPARE(map.horizontalScrollBar()->value(), map.horizontalScrollBar()->maximum());
+        }
+
+        MapView::setWalkSpeed(false, MapView::WalkSpeed::Instant);
+        {
+            MapView map(&reg);
+            map.resize(8 * 48 + 20, 4 * 48 + 20);
+            map.setTileSize(48);
+            const GameView first = viewWithHero({1, 1});
+            map.setView(first);
+            map.centerOn({1, 1});
+            GameView hidden = first;
+            hidden.heroes.clear();
+            map.setView(hidden);
+            const int xBefore = map.horizontalScrollBar()->value();
+
+            GameView back = hidden;
+            back.heroes = viewWithHero({12, 1}).heroes;
+            back.heroMemory.insert(7, {1, 1});
+            map.setView(back);
+            QVERIFY(!map.isFollowingWalk(7));
+            QCOMPARE(map.horizontalScrollBar()->value(), xBefore);
+        }
+        QSettings().setValue(QStringLiteral("map/otherWalkSpeed"), oldSpeed);
+    }
+
     // The game-over screen explains a loss from the weekly numbers, and calls out
     // hoarding an army instead of spending it ("too careful").
     void gameOverAnalysisExplainsTheLossAndTooCarefulPlay() {

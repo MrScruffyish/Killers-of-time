@@ -5,6 +5,7 @@
 #include <optional>
 
 #include <QByteArray>
+#include <QHash>
 #include <QJsonObject>
 #include <QList>
 #include <QMap>
@@ -222,6 +223,9 @@ struct GameView {
     QByteArray visible;   // 1 = in sight right now
 
     QList<ViewHero> heroes;
+    // Last tile each hero was seen on, kept by the client between views. A hero that
+    // was hidden and then comes back can walk in from there instead of appearing.
+    QHash<int, core::Pos> heroMemory;
     QList<ViewArmy> armies;
     QList<ViewTown> towns;
     QList<ViewMine> mines;

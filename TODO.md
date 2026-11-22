@@ -57,6 +57,12 @@ line waiting for it, and the agent then removes them.
 75.1 **MANUAL**: run `make test`; spell tests cover repeated casts in later rounds, one cast per
     round with morale, and a hero cast after a stack cast. Then use a unicorn in a battle and
     check those three cases on screen.
+76. A hostile hero that moved through unexplored land simply appeared at its new tile: no walk,
+    no camera movement. Show him walking in from the last tile the player saw, at the
+    "Other heroes move" speed, and follow him on the map while he walks. Instant stays instant.
+76.1 **MANUAL**: run `make test`; client tests cover the reappearance walk, the camera follow and
+    Instant. Then let an AI hero disappear into unexplored land and come back near your town: he
+    should walk in with the map following him unless "Other heroes move" is Instant.
 
 ## TBD
 
