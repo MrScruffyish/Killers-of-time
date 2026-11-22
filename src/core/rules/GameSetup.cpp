@@ -446,7 +446,7 @@ bool createGame(const ContentRegistry& content, const GameSetupParams& params, G
             if (wood.isValid() && take(&where)) gs.addMine(wood, 2, where);
             if (stone.isValid() && take(&where)) gs.addMine(stone, 2, where);
             if (take(&where)) {
-                gs.addMine(currency, 1000, where);
+                gs.addMine(currency, content.balance().economy.goldMineDaily, where);
                 guard(where, 1);
             }
             for (int t = 0; t < 2; ++t)
