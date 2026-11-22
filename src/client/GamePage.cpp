@@ -806,12 +806,10 @@ void GamePage::onViewChanged() {
             sound::play(sound::Effect::Bell);
             log(text);
             if (m_view.weekEventName != QLatin1String("A quiet week")) {
-                auto* box = new QMessageBox(QMessageBox::Information, tr("A new week"), text, QMessageBox::Ok, this);
-                box->setObjectName("weekEventBox");
-                makeSingleAnswerDismissable(box);
-                box->setAttribute(Qt::WA_DeleteOnClose);
-                box->setModal(false);
-                box->show();
+                // A note that fades by itself: the week's event should not stop the player.
+                Toast::show(this, art::buttonIcon(QStringLiteral("end")).pixmap(64),
+                            tr("<b style='color:#ffd84a; font-size:13pt'>Week %1: %2</b><br>%3")
+                                .arg(week).arg(m_view.weekEventName.toHtmlEscaped(), m_view.weekEventText.toHtmlEscaped()));
             }
         }
         m_announcedWeek = week;

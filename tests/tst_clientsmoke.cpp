@@ -585,6 +585,52 @@ private slots:
         QVERIFY(w.client().isConnected());
     }
 
+    // A week event is a note that fades by itself, not a window with an OK button.
+    void aWeekEventDoesNotStopPlay() {
+        const core::WeekEventDef* event = nullptr;
+        for (const core::WeekEventDef& e : reg.weekEvents())
+            if (e.name != QStringLiteral("A quiet week")) { event = &e; break; }
+        QVERIFY(event);
+
+        server::GameServer server({"humans"}, {"passive"});
+        server.setContent(&reg);
+        QVERIFY(server.start(0));
+
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.connectToServer(QStringLiteral("127.0.0.1"), server.port(), "Ann");
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("lobby"), 5000);
+        auto* start = w.lobbyPage()->findChild<QPushButton*>(QStringLiteral("startButton"));
+        QVERIFY(start && start->isEnabled());
+        QTest::mouseClick(start, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("game"), 5000);
+        GamePage* game = w.gamePage();
+        QVERIFY(game);
+        QTRY_VERIFY_WITH_TIMEOUT(!game->view().myHeroes().isEmpty(), 5000);
+        QVERIFY(!game->findChild<QWidget*>(QStringLiteral("weekEventBox")));
+
+        // Move to week 2 with this event; a harmless command makes the server send
+        // the new view, as a real turn change would.
+        auto& gs = server.session()->state();
+        gs.setDay(8);
+        gs.setWeekEvent(event->id);
+        const int heroId = game->view().myHeroes().first()->id;
+        gs.hero(core::HeroId(heroId))->pendingTraitPicks = 1;
+        w.client().send(QStringLiteral("pick_trait"), {{"hero", heroId}, {"trait", reg.known().attack.index()}});
+
+        const auto splashShown = [game, event]() {
+            for (Toast* t : game->findChildren<Toast*>())
+                for (QLabel* l : t->findChildren<QLabel*>())
+                    if (l->text().contains(event->name)) return true;
+            return false;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(splashShown(), 5000);
+        QVERIFY(game->logText().contains(event->name));
+        QVERIFY(!game->findChild<QWidget*>(QStringLiteral("weekEventBox")));
+        QVERIFY(!game->findChild<QMessageBox*>(QStringLiteral("weekEventBox")));
+    }
+
     // The Game menu's Load game (Ctrl+L) replaces the running game with a save;
     // the host stays on the game screen instead of going back through the lobby.
     void theGameMenuLoadsASaveWhilePlaying() {

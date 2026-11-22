@@ -107,6 +107,9 @@ line waiting for it, and the agent then removes them.
     the loaded game.
 84. The "A new week" event stopped the game until its OK button was pressed. Make it a quick
     non-blocking splash/banner (keeping the bell and the log entry) so play is not interrupted.
+84.1 **MANUAL**: run `make test`; the client test checks the fading note, the log entry and the
+    absence of a modal dialog. Then play into a new week with an event and check the note appears,
+    the bell rings and you can keep playing without pressing anything.
 
 ## TBD
 
