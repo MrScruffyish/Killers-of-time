@@ -300,8 +300,10 @@ The host picks a campaign as the map; its next chapter is played (the lobby need
 players as that scenario). When the human team wins, the server stores the progress in its
 saves folder (`campaign_<id>.json`) with the name, class and level of the best `heroes` heroes
 of the first human player. In the next chapter those heroes keep only that level (capped by
-`maxLevel`; 0 means no limit): the chapter's own army, spells, artifacts, traits and experience
-are used, so an army cannot be built up safely across chapters. The exceptions are designated
+`maxLevel`; 0 means no limit): the chapter's own army size, spells, artifacts, traits and
+experience are used, so an army cannot be built up safely across chapters. Each stack's units
+become the carried class's race at the same tier and upgrade rank, so the hero leads his own
+people without a snowballing army. The exceptions are designated
 story rewards: a `FindArtifact` chapter's prize is kept in `artifacts` (by key), and a chapter's
 `legacy` `spells` and `monuments` are kept in the same progress file; all are applied at the
 start of later chapters (spells to the carried hero, monuments to his capital). Other loot does

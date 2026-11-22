@@ -90,6 +90,9 @@ line waiting for it, and the agent then removes them.
 81. A carried hero changed the race of his units between chapters, which broke the story. Keep his
     race, class and level, but convert the next chapter's starting army into his race at the same
     tier (the choice made in playtesting), so he leads his own people without a snowballing army.
+81.1 **MANUAL**: run `make test`; the campaign tests cover tier/rank conversion without changing
+    stack sizes. Then continue a chapter with a hero of another race and check his new army is made
+    up of that race at the same tiers.
 82. Dialogs with a single OK button only closed by clicking it. Let Esc, Enter and Space accept them
     too, without changing dialogs that offer a real choice.
 83. There is Save game in the in-game Game menu but no Load game: loading a saved game meant leaving

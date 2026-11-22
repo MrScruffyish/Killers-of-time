@@ -106,6 +106,34 @@ private slots:
         QCOMPARE(bestHeroes(a, pa, 1), QList<HeroId>({h}));
     }
 
+    void carriedHeroLeadsHisOwnRace() {
+        GameState a(1);
+        a.setMap(GameMap(8, 8, T("grass")));
+        const PlayerId pa = a.addPlayer("A", a.newTeam(), Player::Controller::Human, RC("undead"), "#ff0000");
+        const HeroId h = createHero(a, reg, pa, "Reaper", C("death_knight"), {1, 1});
+        a.hero(h)->level = 6;
+        const QJsonObject snap = heroSnapshot(a, reg, h);
+        QCOMPARE(snap.value("class").toString(), QStringLiteral("death_knight"));
+
+        GameState b(2);
+        b.setMap(GameMap(8, 8, T("grass")));
+        const PlayerId pb = b.addPlayer("B", b.newTeam(), Player::Controller::Human, RC("humans"), "#ff0000");
+        const HeroId fresh = createHero(b, reg, pb, "Rookie", C("wizard"), {2, 2});
+        Army* army = b.army(b.hero(fresh)->army);
+        army->stacks.clear();
+        army->addUnits(U("pikeman"), 8, reg.unit(U("pikeman"))->maxHp);
+        army->addUnits(U("halberdier"), 3, reg.unit(U("halberdier"))->maxHp);
+
+        QCOMPARE(applyCarriedHeroes(b, reg, pb, {snap}, 0), 1);
+        QCOMPARE(b.hero(fresh)->classId, C("death_knight"));
+        const Army* now = b.army(b.hero(fresh)->army);
+        QCOMPARE(now->stacks.size(), 2);
+        QCOMPARE(now->stacks[0].unitTypeId(), U("skeleton"));       // tier 1, regular
+        QCOMPARE(now->stacks[0].count(), 8);                         // same size
+        QCOMPARE(now->stacks[1].unitTypeId(), U("skeleton_warrior"));  // tier 1, upgraded
+        QCOMPARE(now->stacks[1].count(), 3);
+    }
+
     void carriedLevelCanBeCapped() {
         GameState a(1);
         a.setMap(GameMap(8, 8, T("grass")));

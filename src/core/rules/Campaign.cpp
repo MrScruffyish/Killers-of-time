@@ -15,6 +15,38 @@
 namespace kot::core {
 
 namespace {
+// Same tier and upgrade rank, but a unit of the hero's own race. If a race has
+// no exact rank at that tier, the closest rank is used; if it has no unit at
+// all for the tier, the stack is left alone. Counts never change, so an army
+// cannot grow across chapters.
+UnitTypeId equivalentUnit(const ContentRegistry& content, RaceId race, const UnitDef& from) {
+    const UnitDef* best = nullptr;
+    int bestDistance = std::numeric_limits<int>::max();
+    for (const UnitDef& u : content.units()) {
+        if (u.race != race || u.tier != from.tier) continue;
+        const int distance = u.rank >= from.rank ? u.rank - from.rank : from.rank - u.rank;
+        if (!best || distance < bestDistance || (distance == bestDistance && u.id.value() < best->id.value())) {
+            best = &u;
+            bestDistance = distance;
+        }
+    }
+    return best ? best->id : UnitTypeId();
+}
+
+void convertArmyToRace(GameState& state, const ContentRegistry& content, ArmyId army, RaceId race) {
+    Army* a = state.army(army);
+    if (!a) return;
+    for (UnitStack& stack : a->stacks) {
+        const UnitDef* from = content.unit(stack.unitTypeId());
+        if (!from || from->race == race) continue;
+        const UnitTypeId to = equivalentUnit(content, race, *from);
+        const UnitDef* replacement = content.unit(to);
+        if (!replacement) continue;
+        const int count = stack.count();
+        stack = UnitStack(to, count, replacement->maxHp);
+    }
+}
+
 QJsonObject readObject(const QString& path, QString* why) {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
@@ -159,13 +191,18 @@ int applyCarriedHeroes(GameState& state, const ContentRegistry& content, PlayerI
         h->level = level;
         h->experience = 0;
         h->pendingTraitPicks = 0;
-        // The new chapter keeps its own army, spells, artifacts and backpack. Traits
-        // follow the class and the level, as for a hero who grew to it normally.
+        // The new chapter keeps its own army size, spells, artifacts and backpack;
+        // its units become the hero's own race at the same tier and upgrade rank.
+        // Traits follow the class and level, as for a hero who grew to it normally.
         const HeroClassDef* def = content.heroClass(cls);
-        h->traits = def ? def->baseTraits : TraitValues();
-        if (def)
+        if (def) {
+            convertArmyToRace(state, content, h->army, def->race);
+            h->traits = def->baseTraits;
             for (int lv = 2; lv <= level; ++lv)
                 for (const auto [t, v] : def->autoGrowth) h->traits[t] += v;
+        } else {
+            h->traits = TraitValues();
+        }
         h->spellPoints = maxSpellPoints(*h, content);
         ++applied;
     }

@@ -35,10 +35,11 @@ struct CampaignLegacy {
 //   {"id", "name", "description", "scenarios": [ids],
 //    "carryOver": {"heroes": 1, "maxLevel": 0}, "legacy": {...}}
 // When the human team wins a chapter, the best heroes of the first human player are
-// recorded. Only their name, class and level travel to the next chapter: the army, spells,
-// artifacts, traits and experience are the new chapter's own. `maxLevel` caps a carried
-// level (0 = no cap). The chapter's legacy awards are added on top (goal artifacts as
-// well as anything in `legacy`).
+// recorded. Only their name, class and level travel to the next chapter: the army size,
+// spells, artifacts, traits and experience are the new chapter's own. The army's units are
+// converted to the carried class's race at the same tier and upgrade rank, so a hero leads
+// his own people without snowballing. `maxLevel` caps a carried level (0 = no cap). The
+// chapter's legacy awards are added on top (goal artifacts as well as anything in `legacy`).
 struct CampaignDef {
     QString id;
     QString name;
@@ -71,9 +72,10 @@ QJsonObject heroSnapshot(const GameState& state, const ContentRegistry& content,
 // The strongest heroes of `player` (by level, then experience), at most `count`.
 QList<HeroId> bestHeroes(const GameState& state, PlayerId player, int count);
 // Gives `player`'s heroes (in id order) the carried heroes' name, class and level,
-// capped at `maxLevel` (0 = no cap). Their army, spells, artifacts, traits and
-// experience stay the new chapter's own. Extra carried heroes are created next to
-// the first one. Returns how many were applied.
+// capped at `maxLevel` (0 = no cap). Their army size, spells, artifacts, traits and
+// experience stay the new chapter's own; its units become the hero's race at the
+// same tier/rank. Extra carried heroes are created next to the first one. Returns
+// how many were applied.
 int applyCarriedHeroes(GameState& state, const ContentRegistry& content, PlayerId player,
                        const QList<QJsonObject>& heroes, int maxLevel = 0);
 // Gives the player's first hero the artifacts won as goals in earlier chapters.
