@@ -34,6 +34,11 @@ line waiting for it, and the agent then removes them.
 71.1 **MANUAL**: run `make test`; the server config, lobby default and reset are covered by
     tests. Then run `./playtest.sh`, play a campaign and check the log file and the autosaves in
     `~/.local/share/kot_server/saves`.
+72. The town dialog's "Buy all units here" always said "(trading spare resources if needed)".
+    Only show that extra text when the units actually cost more of something than we have.
+72.1 **MANUAL**: run `make test`; both label states are covered by a unit test. Then open a town's
+    Recruit tab with plenty of gold and check the short label, then with too little and check the
+    longer one.
 
 ## TBD
 

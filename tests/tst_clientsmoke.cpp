@@ -741,6 +741,32 @@ private slots:
         dialog.hide();
     }
 
+    void buyAllMentionsTradingOnlyWhenResourcesAreShort() {
+        const core::UnitTypeId unit = core::U("militia");
+        const core::UnitDef* def = reg.unit(unit);
+        QVERIFY(def);
+        GameView v;
+        v.you = v.currentPlayer = 1;
+        v.players = {ViewPlayer{1, "Ann", 1, "#d62728", core::RC("humans"), false, false}};
+        ViewTown town = buildTown(7, "Haven", false);
+        town.recruitOptions = {{unit, 3}};
+        v.towns = {town};
+        for (const auto [resource, amount] : def->cost) v.resources[resource] = amount * 3;
+
+        TownDialog dialog(&reg);
+        dialog.showTown(v, town.id);
+        dialog.findChild<QTabWidget*>()->setCurrentIndex(1);  // Recruit
+        QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QPushButton*>("buyAllHere") != nullptr, 2000);
+        QCOMPARE(dialog.findChild<QPushButton*>("buyAllHere")->text(), QStringLiteral("Buy all units here"));
+
+        v.resources = core::ResourceAmounts();  // trading is now needed
+        dialog.refresh(v);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QPushButton*>("buyAllHere") != nullptr, 2000);
+        QCOMPARE(dialog.findChild<QPushButton*>("buyAllHere")->text(),
+                 QStringLiteral("Buy all units here (trading spare resources if needed)"));
+        dialog.hide();
+    }
+
     // A small hand-made map with a lake, an island and a river, all in sight: the
     // coasts, features and edges (saved as 0_coast.png).
     void coastGallery() {

@@ -577,7 +577,20 @@ void TownDialog::rebuild() {
         table->resizeColumnsToContents();
         table->setColumnWidth(4, std::max(table->columnWidth(4), 96));  // room for the styled button
         layout->addWidget(table, 1);
-        auto* buyAll = new QPushButton(tr("Buy all units here (trading spare resources if needed)"), page);
+        // Only mention trading when buying everything is short of a resource. The
+        // button still trades in that case; it just does not need to say so otherwise.
+        core::ResourceAmounts allCost;
+        for (const RecruitChoice& rc : town->recruitOptions) {
+            const core::UnitDef* u = m_content->unit(rc.unit);
+            if (!u) continue;
+            for (const auto [resource, amount] : u->cost) allCost[resource] += amount * rc.available;
+        }
+        bool tradeNeeded = false;
+        for (const auto [resource, amount] : allCost)
+            if (m_view.resources.value(resource) < amount) tradeNeeded = true;
+        auto* buyAll = new QPushButton(tradeNeeded
+                                           ? tr("Buy all units here (trading spare resources if needed)")
+                                           : tr("Buy all units here"), page);
         buyAll->setObjectName("buyAllHere");
         buyAll->setEnabled(myTurn);
         const int tid = town->id;
