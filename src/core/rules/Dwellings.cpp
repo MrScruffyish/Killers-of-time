@@ -16,10 +16,35 @@ ActionResult fail(const QString& message) {
 
 int distance(Pos a, Pos b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); }
 
-bool sendOne(GameState& state, MapDwelling& d, TownId town) {
+// The best upgrade of `unitId` this town can recruit right now. Follows the unit's
+// upgrade chain and picks the highest rank among the town's built dwellings on it;
+// a town with no upgrade just gets the original unit.
+UnitTypeId importedUnit(const ContentRegistry& content, const Town& town, UnitTypeId unitId) {
+    UnitTypeId best = unitId;
+    const UnitDef* base = content.unit(unitId);
+    int bestRank = base ? base->rank : -1;
+    for (const Dwelling& d : dwellings(town, content)) {
+        UnitTypeId step = unitId;
+        for (int guard = 0; step.isValid() && guard < 16; ++guard) {
+            if (step == d.unitId) {
+                const UnitDef* def = content.unit(d.unitId);
+                if (def && def->rank > bestRank) {
+                    best = d.unitId;
+                    bestRank = def->rank;
+                }
+                break;
+            }
+            const UnitDef* def = content.unit(step);
+            step = def ? def->upgradesTo : UnitTypeId();
+        }
+    }
+    return best;
+}
+
+bool sendOne(GameState& state, const ContentRegistry& content, MapDwelling& d, TownId town) {
     Town* t = state.town(town);
     if (!t || d.available <= 0) return false;
-    t->importedUnits[d.unitId] += d.available;
+    t->importedUnits[importedUnit(content, *t, d.unitId)] += d.available;
     d.available = 0;
     return true;
 }
@@ -46,14 +71,14 @@ ActionResult recruitAtDwelling(GameState& state, const ContentRegistry& content,
     return paid;
 }
 
-SendReport sendDwellingUnitsToTown(GameState& state, PlayerId player, TownId townId) {
+SendReport sendDwellingUnitsToTown(GameState& state, const ContentRegistry& content, PlayerId player, TownId townId) {
     SendReport report;
     const Town* town = state.town(townId);
     if (!town || town->owner != player) return report;
     for (MapDwelling& d : state.mapDwellings()) {
         if (d.owner != player) continue;
         const int units = d.available;
-        if (sendOne(state, d, townId)) {
+        if (sendOne(state, content, d, townId)) {
             ++report.dwellingsEmptied;
             report.unitsSent += units;
         }
@@ -61,7 +86,7 @@ SendReport sendDwellingUnitsToTown(GameState& state, PlayerId player, TownId tow
     return report;
 }
 
-SendReport sendDwellingUnitsToClosestTown(GameState& state, PlayerId player) {
+SendReport sendDwellingUnitsToClosestTown(GameState& state, const ContentRegistry& content, PlayerId player) {
     SendReport report;
     for (MapDwelling& d : state.mapDwellings()) {
         if (d.owner != player || d.available <= 0) continue;
@@ -76,7 +101,7 @@ SendReport sendDwellingUnitsToClosestTown(GameState& state, PlayerId player) {
             }
         }
         const int units = d.available;
-        if (best.isValid() && sendOne(state, d, best)) {
+        if (best.isValid() && sendOne(state, content, d, best)) {
             ++report.dwellingsEmptied;
             report.unitsSent += units;
         }

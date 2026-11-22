@@ -904,8 +904,8 @@ CommandResult GameSession::dispatch(PlayerId player, const Message& cmd) {
         const TownId town(id32("town", true));
         r.finish();
         if (!r.ok()) return bad();
-        const SendReport s = town.isValid() ? sendDwellingUnitsToTown(m_state, player, town)
-                                            : sendDwellingUnitsToClosestTown(m_state, player);
+        const SendReport s = town.isValid() ? sendDwellingUnitsToTown(m_state, m_content, player, town)
+                                            : sendDwellingUnitsToClosestTown(m_state, m_content, player);
         return success(QJsonObject{{"dwellingsEmptied", s.dwellingsEmptied}, {"unitsSent", s.unitsSent}});
     }
     return failure("unknown_message", "unknown message type '" + cmd.type + "'");

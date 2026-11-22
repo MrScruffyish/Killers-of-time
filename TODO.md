@@ -45,6 +45,12 @@ line waiting for it, and the agent then removes them.
 73.1 **MANUAL**: run `make test`; the mine-and-artifact join case is covered by a movement test.
     Then approach a mine or artifact with weak monsters nearby and check it is taken when they
     offer to join.
+74. Units sent from map dwellings arrived in a town as their base type even when that town had
+    built the upgraded dwelling for the chain. Store them as the best upgrade the town can
+    recruit at that moment; never downgrade a creature that is already further along.
+74.1 **MANUAL**: run `make test`; dwellings tests cover the upgrade, no downgrade and recruiting
+    the upgraded arrivals. Then send creatures from a map dwelling to a town with an upgraded
+    dwelling and check the upgraded type is waiting there.
 
 ## TBD
 

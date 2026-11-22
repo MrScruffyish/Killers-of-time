@@ -85,7 +85,7 @@ private slots:
         gs.addMapDwelling(U("pikeman"), {20, 20}, 5, p1);
         const MapDwellingId theirs = gs.addMapDwelling(U("archer"), {3, 3}, 9, p2);
         const MapDwellingId free = gs.addMapDwelling(U("archer"), {4, 4}, 9);
-        const SendReport r = sendDwellingUnitsToTown(gs, p1, town);
+        const SendReport r = sendDwellingUnitsToTown(gs, reg, p1, town);
         QCOMPARE(r.dwellingsEmptied, 2);
         QCOMPARE(r.unitsSent, 15);
         QCOMPARE(gs.town(town)->importedUnits.value(U("militia")), 10);
@@ -94,10 +94,28 @@ private slots:
         QCOMPARE(gs.mapDwelling(free)->available, 9);
     }
 
+    void sentUnitsUseTheTownUpgrade() {
+        const TownId town = gs.addTown("Home", RC("humans"), {1, 1}, p1);
+        Town* t = gs.town(town);
+        t->buildings << B("barracks") << B("pike_barracks") << B("halberd_hall");
+        gs.addMapDwelling(U("militia"), {10, 10}, 10, p1);
+        gs.addMapDwelling(U("pikeman"), {20, 20}, 5, p1);
+        gs.addMapDwelling(U("archer_advanced"), {30, 5}, 7, p1);  // no upgrade here: no downgrade
+        const SendReport r = sendDwellingUnitsToTown(gs, reg, p1, town);
+        QCOMPARE(r.unitsSent, 22);
+        QCOMPARE(t->importedUnits.value(U("halberdier")), 15);
+        QCOMPARE(t->importedUnits.value(U("archer_advanced")), 7);
+        QVERIFY(!t->importedUnits.contains(U("militia")));
+        QVERIFY(!t->importedUnits.contains(U("pikeman")));
+        QVERIFY2(recruit(gs, reg, town, p1, U("halberdier"), 4).ok, "recruit upgraded arrivals");
+        QCOMPARE(t->importedUnits.value(U("halberdier")), 11);
+        QCOMPARE(gs.army(t->garrison)->totalUnits(), 4);
+    }
+
     void cannotSendToSomeoneElsesTown() {
         const TownId foreign = gs.addTown("Theirs", RC("humans"), {1, 1}, p2);
         const MapDwellingId d = gs.addMapDwelling(U("militia"), {10, 10}, 10, p1);
-        QCOMPARE(sendDwellingUnitsToTown(gs, p1, foreign).unitsSent, 0);
+        QCOMPARE(sendDwellingUnitsToTown(gs, reg, p1, foreign).unitsSent, 0);
         QCOMPARE(gs.mapDwelling(d)->available, 10);
     }
 
@@ -107,7 +125,7 @@ private slots:
         gs.addTown("Enemy", RC("humans"), {10, 10}, p2);  // closer but not ours
         const MapDwellingId nearWest = gs.addMapDwelling(U("militia"), {8, 12}, 10, p1);
         const MapDwellingId nearEast = gs.addMapDwelling(U("pikeman"), {22, 18}, 5, p1);
-        const SendReport r = sendDwellingUnitsToClosestTown(gs, p1);
+        const SendReport r = sendDwellingUnitsToClosestTown(gs, reg, p1);
         QCOMPARE(r.dwellingsEmptied, 2);
         QCOMPARE(gs.town(west)->importedUnits.value(U("militia")), 10);
         QCOMPARE(gs.town(east)->importedUnits.value(U("pikeman")), 5);
@@ -117,7 +135,7 @@ private slots:
 
     void withoutATownNothingMoves() {
         const MapDwellingId d = gs.addMapDwelling(U("militia"), {8, 12}, 10, p1);
-        QCOMPARE(sendDwellingUnitsToClosestTown(gs, p1).unitsSent, 0);
+        QCOMPARE(sendDwellingUnitsToClosestTown(gs, reg, p1).unitsSent, 0);
         QCOMPARE(gs.mapDwelling(d)->available, 10);
     }
 
@@ -125,7 +143,7 @@ private slots:
     void sentUnitsCanBeRecruitedInTheTown() {
         const TownId town = gs.addTown("Home", RC("humans"), {1, 1}, p1);
         gs.addMapDwelling(U("militia"), {10, 10}, 10, p1);
-        sendDwellingUnitsToTown(gs, p1, town);
+        sendDwellingUnitsToTown(gs, reg, p1, town);
         QVERIFY2(recruit(gs, reg, town, p1, U("militia"), 4).ok, "recruit sent units");
         QCOMPARE(gs.town(town)->importedUnits.value(U("militia")), 6);
         QCOMPARE(gs.army(gs.town(town)->garrison)->totalUnits(), 4);

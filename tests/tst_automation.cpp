@@ -177,7 +177,7 @@ private slots:
 
     void buysUnitsSentFromMapDwellings() {
         gs.addMapDwelling(U("pikeman"), {15, 15}, 6, p1);
-        sendDwellingUnitsToClosestTown(gs, p1);
+        sendDwellingUnitsToClosestTown(gs, reg, p1);
         me().resources = amounts({{"gold", 1000}});
         const BuyReport r = buyAllUnits(gs, reg, p1);
         QCOMPARE(r.unitsBought, 6);
