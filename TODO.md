@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-68. Balance: in the Codex ch1 autosaves the AI took all three gold mines (1000 gold/day
-    each) and out-earned the player 7:1 by day 16. Cut gold mine income so losing the mine
-    race is not an instant loss, and extend the town hall upgrade chain with gold-producing
-    buildings so developing towns is the main way to grow an economy.
-68.1 **MANUAL**: run `make test`; mine income and the new town upgrades are covered by unit
-    tests. Then replay Codex chapter 1 and check that towns, not mines, drive your income.
 69. Capitals should earn extra gold. Give each player's first town a Palace: a grant-only
     building with an income effect, so the bonus shows up in the town screen and is earned
     by whoever holds the capital, not bought in ordinary towns.
@@ -103,3 +97,7 @@ file or link later).
     starting a scenario kept fog memory for its original teams after remapping them.
 67. Enemy heroes should move to attack you when you come into their zone of control, even
     when your army is stronger; standing close outside the zone still leaves them idle.
+68. Balance: in the Codex ch1 autosaves the AI took all three gold mines (1000 gold/day
+    each) and out-earned the player 7:1 by day 16. Cut gold mine income so losing the mine
+    race is not an instant loss, and extend the town hall upgrade chain with gold-producing
+    buildings so developing towns is the main way to grow an economy.
