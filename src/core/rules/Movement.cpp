@@ -246,6 +246,14 @@ MoveResult moveHero(GameState& state, const ContentRegistry& content, HeroId her
         if (stopAfter > 0) army->pos = path.steps[stopAfter - 1];
         hero->destination.reset();
         result.joinOffer = monsters;
+        // A join offer can stop on the target tile (a monster near it). Take what is
+        // there, just like an ordinary arrival, or a mine/artifact is left untouched.
+        if (army->pos == target) {
+            result.arrived = true;
+            captureAt(state, hero->owner, target, &result);
+            pickUpAt(state, content, hero->id, target, &result);
+            result.learnedSpells = learnSpellsInTown(state, content, hero->id);
+        }
         updateExplored(state, content, state.teamOf(hero->owner));
         return result;
     };

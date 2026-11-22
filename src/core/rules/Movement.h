@@ -90,8 +90,10 @@ struct MoveResult {
 // sees the danger before walking into its zone of control (`stopWhenSpotted`; the
 // game session asks it for human players only).
 // Joining: instead of attacking (or ambushing) a single neutral monster army that
-// wouldJoin (ArmyRules.h), the hero stops next to it and `joinOffer` is set; the
-// caller then lets the player accept (acceptJoin) or fight. Only with `offerJoins`.
+// wouldJoin (ArmyRules.h), the hero stops near it and `joinOffer` is set; the
+// caller then lets the player accept (acceptJoin) or fight. If he stopped on the
+// target tile, that tile is captured/picked up as on an ordinary arrival. Only
+// with `offerJoins`.
 // A chest under the hero is not opened by the move: `chestOffer` names it and the
 // caller lets the player choose gold or experience (Chests.h).
 // With `deferBattles` the hero stops next to the target and the battles are left to

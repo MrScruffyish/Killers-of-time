@@ -298,6 +298,30 @@ private slots:
         QCOMPARE(armyOf(h).pos, (Pos{3, 0}));
     }
 
+    void joinOfferOnTheTargetStillTakesTheMineAndArtifact() {
+        const HeroId h = makeHero(p1, {0, 0});
+        const MineId mine = gs.addMine(R("gold"), 300, {1, 0});
+        MapObject o;
+        o.kind = MapObject::Kind::Artifact;
+        o.pos = {1, 0};
+        o.artifact = A("iron_sword");
+        const MapObjectId artifact = gs.addMapObject(o);
+        // Much weaker monsters next to the target offer to join; the hero still
+        // steps onto the mine/artifact tile while he waits for the answer.
+        const ArmyId monsters = gs.addArmy(PlayerId(), {2, 0});
+        gs.army(monsters)->addUnits(U("militia"), 1, 6);
+
+        const MoveResult r = moveHero(gs, reg, h, {1, 0}, MoveMode::Foot, false, true);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY(r.joinOffer.isValid());
+        QCOMPARE(armyOf(h).pos, (Pos{1, 0}));
+        QVERIFY(r.arrived);
+        QCOMPARE(r.capturedMine, mine);
+        QCOMPARE(gs.mine(mine)->owner, p1);
+        QVERIFY(!gs.mapObjects().contains(artifact));
+        QVERIFY(r.foundArtifacts.contains(A("iron_sword")));
+    }
+
     void enemyMineIsTakenOver() {
         const HeroId h = makeHero(p1, {0, 0});
         const MineId mine = gs.addMine(R("wood"), 2, {2, 0}, p2);

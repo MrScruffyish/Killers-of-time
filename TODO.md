@@ -39,6 +39,12 @@ line waiting for it, and the agent then removes them.
 72.1 **MANUAL**: run `make test`; both label states are covered by a unit test. Then open a town's
     Recruit tab with plenty of gold and check the short label, then with too little and check the
     longer one.
+73. When weak monsters offered to join, the hero could stop on the target tile, but the move
+    skipped the arrival actions: a gold mine or artifact under him was not taken. Run the same
+    capture/pickup as an ordinary arrival when the join offer ends on the target.
+73.1 **MANUAL**: run `make test`; the mine-and-artifact join case is covered by a movement test.
+    Then approach a mine or artifact with weak monsters nearby and check it is taken when they
+    offer to join.
 
 ## TBD
 
