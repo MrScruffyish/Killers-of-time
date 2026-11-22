@@ -145,11 +145,12 @@ private slots:
         beginGame(gs, reg);
         endTurn(gs, reg);  // p2, day 1
         QCOMPARE(gs.player(p1)->resources.value(R("gold")), 0);
+        const int perDay = 500 + 500 + 1000;  // town, capital Palace, gold mine
         endTurn(gs, reg);  // p1, day 2
-        QCOMPARE(gs.player(p1)->resources.value(R("gold")), 1500);
+        QCOMPARE(gs.player(p1)->resources.value(R("gold")), perDay);
         endTurn(gs, reg);
         endTurn(gs, reg);  // p1, day 3
-        QCOMPARE(gs.player(p1)->resources.value(R("gold")), 3000);
+        QCOMPARE(gs.player(p1)->resources.value(R("gold")), 2 * perDay);
         QCOMPARE(gs.player(p2)->resources.value(R("gold")), 0);
     }
 
