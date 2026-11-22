@@ -86,6 +86,11 @@ line waiting for it, and the agent then removes them.
     tier (the choice made in playtesting), so he leads his own people without a snowballing army.
 82. Dialogs with a single OK button only closed by clicking it. Let Esc, Enter and Space accept them
     too, without changing dialogs that offer a real choice.
+83. There is Save game in the in-game Game menu but no Load game: loading a saved game meant leaving
+    to the lobby first. Add Load game (Ctrl+L) beside Save in that menu so a save can be opened
+    straight from the map or end screen.
+84. The "A new week" event stopped the game until its OK button was pressed. Make it a quick
+    non-blocking splash/banner (keeping the bell and the log entry) so play is not interrupted.
 
 ## TBD
 
