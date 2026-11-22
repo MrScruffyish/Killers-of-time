@@ -412,6 +412,7 @@ QString Battle::act(const BattleAction& action, QList<BattleEvent>* events) {
         if (!why.isEmpty()) return why;
         if (!target) return QStringLiteral("no target given");
         const SpellDef* spell = m_content.spell(action.spell);
+        me->castThisRound = true;
         me->spellPoints -= spell->cost;
         for (BattleUnit* t : spellTargets(*spell, *target)) applySpell(*spell, me->def->tier, *t, me->side, me->id, events);
         break;
@@ -497,6 +498,7 @@ QString Battle::whyUnitCannotCast(SpellId spellId, int target) const {
     if (!me) return QStringLiteral("the battle is over");
     const SpellDef* spell = m_content.spell(spellId);
     if (!spell || !me->def->spells.contains(spellId)) return QStringLiteral("this stack cannot cast that");
+    if (me->castThisRound) return QStringLiteral("this stack has already cast a spell this round");
     if (me->spellPoints < spell->cost) return QStringLiteral("the stack has not enough spell points left");
     if (target == 0) return {};
     const BattleUnit* t = unit(target);
@@ -560,6 +562,7 @@ void Battle::startRound(QList<BattleEvent>* events) {
         u.retaliated = false;
         u.waited = false;
         u.moraleUsed = false;
+        u.castThisRound = false;
         // Spell effects run out.
         for (StatModifier& m : u.modifiers) --m.roundsLeft;
         u.modifiers.removeIf([](const StatModifier& m) { return m.roundsLeft <= 0; });

@@ -38,6 +38,13 @@ class TstSpells : public QObject {
         a.target = target;
         return a;
     }
+    static BattleAction unitCastOn(const QString& spell, int target) {
+        BattleAction a;
+        a.type = BattleAction::Type::UnitCast;
+        a.spell = S(qPrintable(spell));
+        a.target = target;
+        return a;
+    }
     static QString copyDataWith(QTemporaryDir& tmp, const QString& file, const QString& text) {
         const QDir src(KOT_DATA_DIR);
         QDirIterator it(KOT_DATA_DIR, QDir::Files, QDirIterator::Subdirectories);
@@ -258,6 +265,73 @@ private slots:
         bool cast = false;
         for (const BattleEvent& e : ev) cast = cast || (e.type == BattleEvent::Type::Cast && e.unit == 1);
         QVERIFY(cast);
+    }
+
+    void unitsCanCastAgainInLaterRoundsWhileSpellPointsLast() {
+        const HeroId h = wizard();
+        gs.hero(h)->traits[TR("morale")] = 0;  // no extra action this time
+        const ArmyId army = gs.hero(h)->army;
+        gs.army(army)->addUnits(U("unicorn"), 3, reg.unit(U("unicorn"))->maxHp);
+        const ArmyId m = monsters("battle_snail", 10);  // durable enough to last three rounds
+        Battle b(gs, reg, army, m, 1);
+        while (!b.isOver() && (!b.activeUnit() || b.activeUnit()->def->id != U("unicorn"))) b.act(BattleAction{});
+        QVERIFY(!b.isOver());
+        const int unicorn = b.activeUnit()->id;
+        QCOMPARE(b.activeUnit()->spellPoints, reg.unit(U("unicorn"))->spellPoints);
+        QVERIFY2(b.act(unitCastOn("cure", unicorn)).isEmpty(), "first cast failed");
+        QCOMPARE(b.unit(unicorn)->spellPoints, 5);
+
+        while (!b.isOver() && (b.round() < 2 || !b.activeUnit() || b.activeUnit()->id != unicorn))
+            b.act(BattleAction{});
+        QVERIFY(!b.isOver());
+        QVERIFY2(b.act(unitCastOn("cure", unicorn)).isEmpty(), "cast in the second round failed");
+        QCOMPARE(b.unit(unicorn)->spellPoints, 0);
+
+        while (!b.isOver() && (b.round() < 3 || !b.activeUnit() || b.activeUnit()->id != unicorn))
+            b.act(BattleAction{});
+        QVERIFY(!b.isOver());
+        QVERIFY(b.act(unitCastOn("cure", unicorn)).contains("not enough spell points"));
+    }
+
+    void aStackCannotCastTwiceInOneRound() {
+        const HeroId h = wizard();
+        gs.hero(h)->traits[TR("morale")] = 20;  // 100% chance of an extra action
+        const ArmyId army = gs.hero(h)->army;
+        gs.army(army)->addUnits(U("unicorn"), 3, reg.unit(U("unicorn"))->maxHp);
+        const ArmyId m = monsters("battle_snail", 10);
+        Battle b(gs, reg, army, m, 1);
+        while (!b.isOver() && (!b.activeUnit() || b.activeUnit()->def->id != U("unicorn"))) b.act(BattleAction{});
+        QVERIFY(!b.isOver());
+        const int unicorn = b.activeUnit()->id;
+        QVERIFY2(b.act(unitCastOn("cure", unicorn)).isEmpty(), "cast failed");
+        QCOMPARE(b.activeUnit()->id, unicorn);  // morale gave the same stack another action
+        QVERIFY(b.whyUnitCannotCast(S("cure"), unicorn).contains("already cast"));
+        QCOMPARE(b.unit(unicorn)->spellPoints, 5);  // the blocked second cast cost nothing
+    }
+
+    void heroCanCastAlongsideAStackCastInTheSameRound() {
+        const HeroId h = wizard();
+        gs.hero(h)->traits[TR("morale")] = 0;
+        const ArmyId army = gs.hero(h)->army;
+        gs.army(army)->addUnits(U("unicorn"), 1, reg.unit(U("unicorn"))->maxHp);
+        gs.army(army)->addUnits(U("pikeman"), 5, reg.unit(U("pikeman"))->maxHp);  // acts after the unicorn
+        const ArmyId m = monsters("battle_snail", 10);
+        Battle b(gs, reg, army, m, 1);
+        while (!b.isOver() && (!b.activeUnit() || b.activeUnit()->def->id != U("unicorn"))) b.act(BattleAction{});
+        QVERIFY(!b.isOver());
+        const int unicorn = b.activeUnit()->id;
+        QVERIFY2(b.act(unitCastOn("cure", unicorn)).isEmpty(), "stack cast failed");
+        QVERIFY(b.activeUnit());
+        QCOMPARE(b.activeUnit()->side, 0);  // pikemen act next, still in the same round
+        QVERIFY(!b.heroHasCast(0));
+        int enemy = 0;
+        for (const BattleUnit& u : b.units())
+            if (u.side == 1) enemy = u.id;
+        QVERIFY(enemy);
+        const int sp = b.heroSpellPoints(0);
+        QVERIFY2(b.act(castOn("magic_arrow", enemy)).isEmpty(), "hero cast failed");
+        QVERIFY(b.heroHasCast(0));
+        QCOMPARE(b.heroSpellPoints(0), sp - reg.spell(S("magic_arrow"))->cost);
     }
 
     void unitSpellDataIsChecked() {

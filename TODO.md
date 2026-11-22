@@ -51,6 +51,12 @@ line waiting for it, and the agent then removes them.
 74.1 **MANUAL**: run `make test`; dwellings tests cover the upgrade, no downgrade and recruiting
     the upgraded arrivals. Then send creatures from a map dwelling to a town with an upgraded
     dwelling and check the upgraded type is waiting there.
+75. A spellcasting stack should be able to cast once per round for as long as its own spell
+    points last, and never twice in the same round (even with a morale extra action). The hero's
+    one spell per round is separate and still works alongside any stack cast.
+75.1 **MANUAL**: run `make test`; spell tests cover repeated casts in later rounds, one cast per
+    round with morale, and a hero cast after a stack cast. Then use a unicorn in a battle and
+    check those three cases on screen.
 
 ## TBD
 

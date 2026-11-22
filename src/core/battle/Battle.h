@@ -35,6 +35,7 @@ struct BattleUnit {
     bool retaliated = false;  // this round
     bool waited = false;      // this round
     bool moraleUsed = false;  // got its extra action this round
+    bool castThisRound = false;  // a stack may cast once per round, while its SP last
     int baseMaxHp = 1;        // max HP per unit in the army (before the hero's Hit Points bonus)
     QList<StatModifier> modifiers;
     int stars = 0;                 // veterancy (core/rules/Veterancy.h)
@@ -99,8 +100,10 @@ struct BattleEvent {
 // Besides, the hero of the active stack's side may cast one battle spell per round
 // (Cast; it does not use up the stack's turn): damage, heal or a stat change for a
 // few rounds. Spell points are spent from a copy and written back afterwards.
-// Units with spells (UnitDef::spells) may cast one instead of acting (UnitCast), from
-// their own spell point pool, full at the start of each battle; their tier is the power.
+// Units with spells (UnitDef::spells) may cast one per round instead of acting (UnitCast),
+// from their own spell point pool, full at the start of each battle; their tier is the power.
+// A stack cannot cast twice in one round, even with an extra action from morale. The hero's
+// own spell is separate: he may cast once per round as well, in addition to any stack cast.
 // Damage = count * roll(damageMin..damageMax) * attack/defense factor (balance.json
 // "battle"), hero Attack/Defense traits added. The battle ends when one side has no
 // stacks left, or as a draw after maxRounds.
