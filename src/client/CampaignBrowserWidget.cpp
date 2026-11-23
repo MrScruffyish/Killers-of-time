@@ -1,4 +1,4 @@
-#include "client/CampaignPickerDialog.h"
+#include "client/CampaignBrowserWidget.h"
 
 #include <QAbstractItemView>
 #include <QComboBox>
@@ -15,11 +15,9 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
-#include "client/Settings.h"
-
 namespace kot::client {
 
-bool CampaignPickerDialog::hasPlayableSave(const QJsonArray& games) {
+bool CampaignBrowserWidget::hasPlayableSave(const QJsonArray& games) {
     for (const QJsonValue& value : games) {
         const QJsonObject game = value.toObject();
         if (!game["name"].toString().isEmpty() && game["status"].toString() != QLatin1String("incompatible")) return true;
@@ -27,31 +25,10 @@ bool CampaignPickerDialog::hasPlayableSave(const QJsonArray& games) {
     return false;
 }
 
-CampaignPickerDialog::CampaignPickerDialog(const QJsonArray& campaigns, const QString& currentId, bool hasPlayableSave,
-                                           QWidget* parent)
-    : QDialog(parent), m_chosen(currentId) {
-    setObjectName(QStringLiteral("campaignPickerDialog"));
-    rememberGeometry(this, QStringLiteral("campaignPickerDialog"));
-    setWindowTitle(tr("Choose a campaign"));
-    resize(1040, 600);
-
-    for (const QJsonValue& value : campaigns) {
-        Entry entry;
-        entry.data = value.toObject();
-        entry.id = entry.data["id"].toString();
-        entry.name = entry.data["name"].toString();
-        entry.description = entry.data["description"].toString();
-        for (const QJsonValue& chapter : entry.data["chapters"].toArray())
-            entry.chapterNames << chapter.toString();
-        entry.chapters = entry.chapterNames.size();
-        entry.mapArea = entry.data["averageWidth"].toInt() * entry.data["averageHeight"].toInt();
-        m_entries << entry;
-    }
-    Entry random;
-    random.id = QStringLiteral("__random__");
-    random.name = tr("Random campaign...");
-    random.description = tr("Generate a new campaign with the map maker.");
-    m_entries << random;
+CampaignBrowserWidget::CampaignBrowserWidget(const QJsonArray& campaigns, const QString& currentId, QWidget* parent)
+    : QWidget(parent), m_chosen(currentId) {
+    setObjectName(QStringLiteral("campaignBrowser"));
+    setMinimumHeight(360);
 
     auto* top = new QHBoxLayout();
     top->addWidget(new QLabel(tr("Search"), this));
@@ -93,59 +70,90 @@ CampaignPickerDialog::CampaignPickerDialog(const QJsonArray& campaigns, const QS
     detailsScroll->setWidget(m_details);
 
     auto* split = new QSplitter(Qt::Horizontal, this);
+    split->setObjectName(QStringLiteral("campaignSplit"));
     split->addWidget(m_table);
     split->addWidget(detailsScroll);
     split->setStretchFactor(0, 3);
     split->setStretchFactor(1, 2);
 
     auto* buttons = new QHBoxLayout();
-    m_back = new QPushButton(tr("Back"), this);
-    m_back->setObjectName(QStringLiteral("campaignBackButton"));
     m_continue = new QPushButton(tr("Continue from last saved"), this);
     m_continue->setObjectName(QStringLiteral("campaignContinueButton"));
     m_start = new QPushButton(tr("Start from beginning"), this);
     m_start->setObjectName(QStringLiteral("campaignStartButton"));
     m_start->setDefault(true);
-    for (QPushButton* button : {m_back, m_continue, m_start}) {
+    buttons->addStretch(1);
+    for (QPushButton* button : {m_continue, m_start}) {
         button->setMinimumHeight(36);
         buttons->addWidget(button);
     }
-    buttons->addStretch(1);
 
     auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
     layout->addLayout(top);
     layout->addWidget(split, 1);
     layout->addLayout(buttons);
 
-    connect(m_filter, &QLineEdit::textChanged, this, &CampaignPickerDialog::rebuildList);
-    connect(m_sort, &QComboBox::currentIndexChanged, this, &CampaignPickerDialog::rebuildList);
-    connect(m_table, &QTableWidget::currentItemChanged, this, &CampaignPickerDialog::selectionChanged);
+    connect(m_filter, &QLineEdit::textChanged, this, &CampaignBrowserWidget::rebuildList);
+    connect(m_sort, &QComboBox::currentIndexChanged, this, &CampaignBrowserWidget::rebuildList);
+    connect(m_table, &QTableWidget::currentItemChanged, this, &CampaignBrowserWidget::selectionChanged);
     connect(m_table, &QTableWidget::cellDoubleClicked, this, [this]() {
         if (m_start->isEnabled()) m_start->click();
     });
-    connect(m_back, &QPushButton::clicked, this, &QDialog::reject);
     connect(m_start, &QPushButton::clicked, this, [this]() {
         if (m_chosen.isEmpty()) return;
         m_action = Action::StartBeginning;
-        accept();
+        emit actionChosen(m_action, m_chosen);
     });
     connect(m_continue, &QPushButton::clicked, this, [this]() {
-        if (m_chosen.isEmpty()) return;
+        if (m_chosen.isEmpty() || m_chosen == QLatin1String("__random__")) return;
         m_action = Action::LoadSave;
-        accept();
+        emit actionChosen(m_action, m_chosen);
     });
 
-    setHasPlayableSave(hasPlayableSave);
+    setHasPlayableSave(false);
+    setCampaigns(campaigns, currentId);
+}
+
+void CampaignBrowserWidget::setCampaigns(const QJsonArray& campaigns, const QString& currentId) {
+    if (!m_filled || campaigns != m_campaigns) {
+        m_campaigns = campaigns;
+        m_entries.clear();
+        for (const QJsonValue& value : campaigns) {
+            Entry entry;
+            entry.data = value.toObject();
+            entry.id = entry.data["id"].toString();
+            entry.name = entry.data["name"].toString();
+            entry.description = entry.data["description"].toString();
+            for (const QJsonValue& chapter : entry.data["chapters"].toArray())
+                entry.chapterNames << chapter.toString();
+            entry.chapters = entry.chapterNames.size();
+            entry.mapArea = entry.data["averageWidth"].toInt() * entry.data["averageHeight"].toInt();
+            m_entries << entry;
+        }
+        Entry random;
+        random.id = QStringLiteral("__random__");
+        random.name = tr("Random campaign...");
+        random.description = tr("Generate a new campaign with the map maker.");
+        m_entries << random;
+        m_filled = true;
+    }
+    m_chosen = currentId;
     rebuildList();
 }
 
-void CampaignPickerDialog::setHasPlayableSave(bool on) {
+void CampaignBrowserWidget::setHasPlayableSave(bool on) {
     m_hasPlayableSave = on;
-    m_continue->setVisible(on);
     selectionChanged();
 }
 
-void CampaignPickerDialog::rebuildList() {
+void CampaignBrowserWidget::setCurrentCampaign(const QString& id) {
+    if (m_chosen == id && m_table->currentRow() >= 0) return;
+    m_chosen = id;
+    rebuildList();
+}
+
+void CampaignBrowserWidget::rebuildList() {
     const QString needle = m_filter->text().trimmed().toLower();
     QList<int> rows;
     for (int i = 0; i < m_entries.size(); ++i) {
@@ -210,7 +218,7 @@ void CampaignPickerDialog::rebuildList() {
     }
 }
 
-void CampaignPickerDialog::selectionChanged() {
+void CampaignBrowserWidget::selectionChanged() {
     QTableWidgetItem* cell = m_table->item(m_table->currentRow(), 0);
     m_chosen = cell ? cell->data(Qt::UserRole).toString() : QString();
     m_start->setEnabled(!m_chosen.isEmpty());

@@ -1,7 +1,7 @@
 #include "client/LobbyPage.h"
 
 #include "client/Art.h"
-#include "client/CampaignPickerDialog.h"
+#include "client/CampaignBrowserWidget.h"
 #include "client/Dialogs.h"
 #include "client/LoadDialog.h"
 #include "client/MapMakerDialog.h"
@@ -22,6 +22,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <tuple>
@@ -116,7 +117,8 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     modeLayout->addWidget(m_modeCampaign);
     outer->addWidget(m_modeHolder);
     m_modeMap->setChecked(true);
-    // The cards are tabs: clicking one opens that setup straight away, with no Next step.
+    // The cards are tabs into the same setup window: clicking one switches pages at
+    // once, with no Next step and no second browser dialog.
     connect(m_modeMap, &QPushButton::clicked, this, [this](bool on) {
         if (!on) return;
         m_campaignMode = false;
@@ -127,42 +129,56 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
         if (!on) return;
         m_campaignMode = true;
         applyModeVisibility(true);
-        openCampaignPicker();
+        refreshSaveInfo();
     });
 
-    m_slotHolder = new QWidget(this);
-    outer->addWidget(m_slotHolder);
+    m_setupPages = new QStackedWidget(this);
+    m_setupPages->setObjectName(QStringLiteral("setupPages"));
+    outer->addWidget(m_setupPages, 1);
+    m_mapPage = new QWidget(m_setupPages);
+    m_setupPages->addWidget(m_mapPage);
+    auto* mapPageLayout = new QVBoxLayout(m_mapPage);
+    mapPageLayout->setContentsMargins(0, 0, 0, 0);
+    mapPageLayout->setSpacing(6);
 
-    m_mapHolder = new QWidget(this);
+    m_slotHolder = new QWidget(m_mapPage);
+    mapPageLayout->addWidget(m_slotHolder);
+
+    m_mapHolder = new QWidget(m_mapPage);
     auto* mapRow = new QHBoxLayout(m_mapHolder);
-    mapRow->addWidget(new QLabel(tr("Map"), this));
-    m_scenario = new QComboBox(this);
+    mapRow->addWidget(new QLabel(tr("Map"), m_mapHolder));
+    m_scenario = new QComboBox(m_mapHolder);
     m_scenario->setObjectName("scenario");
     mapRow->addWidget(m_scenario);
-    m_scenarioInfo = new QLabel(this);
+    m_scenarioInfo = new QLabel(m_mapHolder);
     m_scenarioInfo->setWordWrap(true);
     mapRow->addWidget(m_scenarioInfo, 1);
-    outer->addWidget(m_mapHolder);
+    mapPageLayout->addWidget(m_mapHolder);
     connect(m_scenario, &QComboBox::activated, this, [this](int) {
         m_client->setSettings({{"scenario", m_scenario->currentData().toString()}, {"campaign", QString()}});
     });
 
-    m_campaignHolder = new QWidget(this);
-    auto* campaignRow = new QHBoxLayout(m_campaignHolder);
-    campaignRow->addWidget(new QLabel(tr("Campaign"), this));
-    m_campaignChoice = new QComboBox(this);
-    m_campaignChoice->setObjectName("campaignChoice");
-    campaignRow->addWidget(m_campaignChoice);
-    auto* browse = new QPushButton(tr("Browse..."), this);
-    browse->setObjectName(QStringLiteral("campaignBrowseButton"));
-    campaignRow->addWidget(browse);
-    m_campaignNote = new QLabel(this);
-    m_campaignNote->setWordWrap(true);
-    campaignRow->addWidget(m_campaignNote, 1);
-    outer->addWidget(m_campaignHolder);
-    connect(browse, &QPushButton::clicked, this, &LobbyPage::openCampaignPicker);
+    m_browser = new CampaignBrowserWidget({}, QString(), this);
+    m_setupPages->addWidget(m_browser);
+    connect(m_browser, &CampaignBrowserWidget::actionChosen, this,
+            [this](CampaignBrowserWidget::Action action, const QString& id) {
+        if (id.isEmpty()) return;
+        if (id == QLatin1String("__random__")) {  // the map maker opens over this page
+            makeMap(true);
+            return;
+        }
+        m_campaignMode = true;
+        applyModeVisibility(true);
+        if (action == CampaignBrowserWidget::Action::LoadSave) {
+            requestLoad();
+            return;
+        }
+        m_restartSeq = m_client->restartCampaign(id);
+        m_status->setStyleSheet(QString());
+        m_status->setText(tr("Starting the campaign at chapter 1..."));
+    });
 
-    m_setupRows = new QWidget(this);
+    m_setupRows = new QWidget(m_mapPage);
     auto* setupRows = new QVBoxLayout(m_setupRows);
     setupRows->setContentsMargins(0, 0, 0, 0);
 
@@ -274,7 +290,8 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     m_wanderingMonsters = addPercent("wanderingMonsterPercent", tr("Roving enemies"), percentTip);
     settings3->addStretch(1);
     setupRows->addLayout(settings3);
-    outer->addWidget(m_setupRows);
+    mapPageLayout->addWidget(m_setupRows);
+    mapPageLayout->addStretch(1);
 
     m_status = new QLabel(this);
     m_status->setWordWrap(true);
@@ -282,7 +299,6 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     m_versions = new QLabel(this);
     m_versions->setObjectName("versionLabel");
     outer->addWidget(m_versions);
-    outer->addStretch(1);
 
     auto* buttons = new QHBoxLayout();
     auto* leave = new QPushButton(tr("Leave"), this);
@@ -365,8 +381,8 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject& info) {
         if (replyTo == 0 || replyTo != m_saveInfoSeq) return;
         m_saveInfoSeq = 0;
-        m_hasPlayableSave = CampaignPickerDialog::hasPlayableSave(info["games"].toArray());
-        if (m_picker) m_picker->setHasPlayableSave(m_hasPlayableSave);
+        m_hasPlayableSave = CampaignBrowserWidget::hasPlayableSave(info["games"].toArray());
+        m_browser->setHasPlayableSave(m_hasPlayableSave);
     });
     // Only send what the user really changed (editingFinished also fires when focus just moves away).
     connect(m_mapSize, &QComboBox::activated, this, [this](int) {
@@ -409,69 +425,40 @@ void LobbyPage::setHotSeatSetup(bool on) {
 
 void LobbyPage::setCampaignAllowed(bool on) {
     m_campaignAllowed = on;
-    if (!on) m_campaignMode = false;  // hot-seat/network games keep the ordinary map setup
+    // Called for every new connection: start on the map tab and ask the server again
+    // whether Continue is possible. A loaded campaign switches tabs in rebuild().
+    m_campaignMode = false;
+    m_modeInitialized = false;
+    m_lastCampaignSetting.clear();
+    m_saveInfoRequested = false;
+    m_hasPlayableSave = false;
+    m_browser->setHasPlayableSave(false);
 }
 
-void LobbyPage::openCampaignPicker() {
-    if (m_picker) {
-        m_picker->raise();
-        m_picker->activateWindow();
-        return;
+void LobbyPage::refreshSaveInfo() {
+    // Continue from last saved lives on the embedded page, so the list is only needed
+    // once per connection instead of every time the campaign tab is opened.
+    if (!m_saveInfoRequested && m_client->isConnected()) {
+        m_saveInfoRequested = true;
+        m_saveInfoSeq = m_client->listSaves();
     }
-    m_saveInfoSeq = m_client->listSaves();  // learn whether Continue from last saved is possible
-    m_picker = new CampaignPickerDialog(m_client->campaigns(), m_campaignChoice->currentData().toString(), m_hasPlayableSave, this);
-    m_picker->setAttribute(Qt::WA_DeleteOnClose);
-    connect(m_picker, &QDialog::finished, this, [this](int result) {
-        if (result != QDialog::Accepted) {
-            if (m_client->lobby().settings.campaign.isEmpty()) {  // cancelling a fresh choice goes back to Map
-                m_campaignMode = false;
-                applyModeVisibility(false);
-            }
-            return;
-        }
-        const QString id = m_picker->chosenCampaign();
-        const CampaignPickerDialog::Action action = m_picker->action();
-        if (id.isEmpty()) {
-            m_campaignMode = !m_client->lobby().settings.campaign.isEmpty();
-            applyModeVisibility(m_campaignMode);
-            return;
-        }
-        if (id == QLatin1String("__random__")) {
-            makeMap(true);
-            return;
-        }
-        if (action == CampaignPickerDialog::Action::LoadSave) {
-            m_campaignMode = true;
-            applyModeVisibility(true);
-            requestLoad();
-            return;
-        }
-        m_campaignMode = true;
-        applyModeVisibility(true);
-        m_restartSeq = m_client->restartCampaign(id);
-        m_status->setStyleSheet(QString());
-        m_status->setText(tr("Starting the campaign at chapter 1..."));
-    });
-    m_picker->show();
 }
 
 void LobbyPage::applyModeVisibility(bool campaign) {
-    // The cards are always visible in solo setup and act like tabs; the server reply
-    // only reconciles which one is checked.
+    // The cards stay visible as tabs in solo setup; the two setups share this window
+    // and only one page of the stack is shown at a time.
     {
         const QSignalBlocker mapBlock(m_modeMap), campaignBlock(m_modeCampaign);
         m_modeMap->setChecked(!campaign);
         m_modeCampaign->setChecked(campaign);
     }
     m_modeHolder->setVisible(m_campaignAllowed);
-    m_mapHolder->setVisible(!campaign);
-    m_slotHolder->setVisible(!campaign);
-    m_setupRows->setVisible(!campaign);
-    m_campaignHolder->setVisible(campaign);
+    m_setupPages->setCurrentWidget(campaign ? static_cast<QWidget*>(m_browser) : static_cast<QWidget*>(m_mapPage));
     m_makeMap->setVisible(!campaign);
     m_load->setVisible(!campaign);
     m_start->setVisible(true);
     const bool host = m_client->isHost();
+    m_browser->setEnabled(host && m_campaignAllowed);
     const bool campaignReady = !campaign || !m_client->lobby().settings.campaign.isEmpty();
     m_start->setEnabled(host && campaignReady);
     m_start->setToolTip(!host ? tr("Only the host can start the game")
@@ -541,45 +528,33 @@ void LobbyPage::rebuild() {
         spin->setValue(objectPercent(lobby.settings, spin->objectName()));
         spin->blockSignals(false);
     }
-    // Map mode: a random map or a pre-built scenario. Campaign mode replaces all of this
-    // with a single picker: the campaign decides the map, the seats and the rules.
-    if (m_scenario->count() != m_client->scenarios().size() + 1) {
-        m_scenario->clear();
-        m_scenario->addItem(tr("Random map"), QString());
-        for (const QJsonValue& v : m_client->scenarios())
-            m_scenario->addItem(v.toObject()["name"].toString(), v.toObject()["id"].toString());
-    }
-    m_scenario->setCurrentIndex(std::max(0, m_scenario->findData(lobby.settings.scenario)));
-    m_scenario->setEnabled(host);
+    // The browser shares this window with the map setup; it is filled from the same
+    // campaign list the old compact row used to show. Keep the player's row selection
+    // across unrelated lobby updates, and only follow the server when it changes mode.
+    const QString setting = lobby.settings.campaign;
+    const bool settingChanged = !m_modeInitialized || m_lastCampaignSetting != setting;
+    m_browser->setCampaigns(m_client->campaigns(), settingChanged ? setting : m_browser->chosenCampaign());
 
-    if (m_campaignChoice->count() != m_client->campaigns().size() + 1) {
-        m_campaignChoice->clear();
-        for (const QJsonValue& v : m_client->campaigns())
-            m_campaignChoice->addItem(v.toObject()["name"].toString(), v.toObject()["id"].toString());
-        m_campaignChoice->addItem(tr("Random campaign..."), QStringLiteral("__random__"));
+    const bool campaignSetting = !setting.isEmpty() && m_campaignAllowed;
+    // Clicking the tab is a UI choice, so it survives lobby replies that do not change
+    // the actual mode. A change from the server (a loaded campaign) does switch tabs.
+    if (settingChanged) {
+        m_campaignMode = campaignSetting;
+        m_lastCampaignSetting = setting;
+        m_modeInitialized = true;
     }
-    {
-        const QSignalBlocker block(m_campaignChoice);
-        m_campaignChoice->setCurrentIndex(std::max(0, m_campaignChoice->findData(lobby.settings.campaign)));
-    }
-    m_campaignChoice->setEnabled(host);
-
-    const bool campaign = !lobby.settings.campaign.isEmpty() && m_campaignAllowed;
-    m_campaignMode = campaign;
+    const bool campaign = m_campaignMode;
     m_modeMap->setEnabled(host && m_campaignAllowed);
     m_modeCampaign->setEnabled(host && m_campaignAllowed);
     QString info = tr("A new random map with the size and seed below.");
     QString scenarioId = lobby.settings.scenario;
-    QString campaignText;
     int chapterSeats = 0;
     for (const QJsonValue& v : m_client->campaigns()) {
         const QJsonObject c = v.toObject();
-        if (c["id"].toString() != lobby.settings.campaign) continue;
+        if (c["id"].toString() != setting) continue;
         const QJsonArray ids = c["chapterIds"].toArray();
         const int next = c["next"].toInt() < ids.size() ? c["next"].toInt() : 0;
         scenarioId = ids.at(next).toString();
-        campaignText = tr("%1 Chapter %2 of %3: %4. ").arg(c["description"].toString()).arg(next + 1).arg(ids.size())
-                           .arg(c["chapters"].toArray().at(next).toString());
         const QJsonArray seats = c["seats"].toArray();
         if (next < seats.size()) chapterSeats = seats.at(next).toInt();
     }
@@ -593,11 +568,10 @@ void LobbyPage::rebuild() {
                    .arg(races.size()).arg(races.join(", "));
     }
     m_scenarioInfo->setText(info);
-    m_campaignNote->setText(campaignText + tr("You are the only human; the AI opponents are added for you."));
     // Progress is saved between chapters: re-ask the server to resize the seats if the
     // next chapter has a different number of players.
-    if (campaign && host && !lobby.started && chapterSeats > 0 && lobby.slotList.size() != chapterSeats)
-        m_client->setSettings({{"campaign", lobby.settings.campaign}});
+    if (campaignSetting && host && !lobby.started && chapterSeats > 0 && lobby.slotList.size() != chapterSeats)
+        m_client->setSettings({{"campaign", setting}});
     const bool random = scenarioId.isEmpty();
     m_mapType->setCurrentIndex(std::max(0, m_mapType->findData(lobby.settings.mapType)));
     for (QWidget* w : {static_cast<QWidget*>(m_mapSize), static_cast<QWidget*>(m_seed),
@@ -611,6 +585,7 @@ void LobbyPage::rebuild() {
     m_makeMap->setEnabled(host && !campaign);
 
     applyModeVisibility(campaign);
+    if (campaign) refreshSaveInfo();
 
     // Slot table: rebuilt from scratch every time.
     delete m_slotHolder->layout();

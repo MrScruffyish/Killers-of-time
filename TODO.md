@@ -29,6 +29,15 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+87. Choosing Campaign still opened a separate browser window, while Map settings live in the setup
+    window. Embed the campaign browser in that same window: the Map/Campaign cards switch pages,
+    hiding the scenario controls when Campaign is active and vice versa. Keep the searchable table,
+    separate details panel and save-aware Continue button.
+
+87.1 **MANUAL**: run `make test`; client tests cover the embedded browser, page switching and the
+    absence of a second dialog. Then check on screen that choosing Campaign stays in the setup
+    window, switching back restores the scenario controls, and Continue still tracks saved games.
+
 ## TBD
 
 1. If the 512 px art masters stutter on first show: smaller copies or load them in the
