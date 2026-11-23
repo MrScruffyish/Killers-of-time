@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-77. When another player was eliminated, only the log and the kingdoms panel said so. Show a dialog
-    naming the player who just went out; your own elimination keeps its existing dialog and the
-    end screen is unchanged.
-77.1 **MANUAL**: run `make test`; the elimination-message cases are covered by a client test. Then
-    play until a rival loses his last town and heroes and check the dialog appears once; losing
-    yourself still shows the existing "Game over" dialog.
 78. Winning a campaign chapter only said to choose the campaign in the lobby again. Put a
     "Continue to chapter N" button on the victory screen: the host starts the next chapter for
     everyone straight away, with no trip through the lobby.
@@ -167,3 +161,6 @@ file or link later).
 76. A hostile hero that moved through unexplored land simply appeared at its new tile: no walk,
     no camera movement. Show him walking in from the last tile the player saw, at the
     "Other heroes move" speed, and follow him on the map while he walks. Instant stays instant.
+77. When another player was eliminated, only the log and the kingdoms panel said so. Show a dialog
+    naming the player who just went out; your own elimination keeps its existing dialog and the
+    end screen is unchanged.
