@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-81. A carried hero changed the race of his units between chapters, which broke the story. Keep his
-    race, class and level, but convert the next chapter's starting army into his race at the same
-    tier (the choice made in playtesting), so he leads his own people without a snowballing army.
-81.1 **MANUAL**: run `make test`; the campaign tests cover tier/rank conversion without changing
-    stack sizes. Then continue a chapter with a hero of another race and check his new army is made
-    up of that race at the same tiers.
 82. Dialogs with a single OK button only closed by clicking it. Let Esc, Enter and Space accept them
     too, without changing dialogs that offer a real choice.
 82.1 **MANUAL**: run `make test`; the client test sends all three keys to a one-button notice. Then
@@ -155,3 +149,6 @@ file or link later).
 80. Winning the final battle swallowed the hero's level-up: the game ended before the upgrade could
     be picked. Let the last level-up be chosen (or applied) before the victory screen so the carried
     hero reaches the next chapter at the right level.
+81. A carried hero changed the race of his units between chapters, which broke the story. Keep his
+    race, class and level, but convert the next chapter's starting army into his race at the same
+    tier (the choice made in playtesting), so he leads his own people without a snowballing army.
