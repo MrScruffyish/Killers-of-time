@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-75. A spellcasting stack should be able to cast once per round for as long as its own spell
-    points last, and never twice in the same round (even with a morale extra action). The hero's
-    one spell per round is separate and still works alongside any stack cast.
-75.1 **MANUAL**: run `make test`; spell tests cover repeated casts in later rounds, one cast per
-    round with morale, and a hero cast after a stack cast. Then use a unicorn in a battle and
-    check those three cases on screen.
 76. A hostile hero that moved through unexplored land simply appeared at its new tile: no walk,
     no camera movement. Show him walking in from the last tile the player saw, at the
     "Other heroes move" speed, and follow him on the map while he walks. Instant stays instant.
@@ -173,3 +167,6 @@ file or link later).
 74. Units sent from map dwellings arrived in a town as their base type even when that town had
     built the upgraded dwelling for the chain. Store them as the best upgrade the town can
     recruit at that moment; never downgrade a creature that is already further along.
+75. A spellcasting stack should be able to cast once per round for as long as its own spell
+    points last, and never twice in the same round (even with a morale extra action). The hero's
+    one spell per round is separate and still works alongside any stack cast.
