@@ -29,16 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-86. Solo setup still needed a Next click after choosing Map or Campaign, Continue from last saved was
-    offered even with no loadable game, and the campaign browser put long descriptions in the list.
-    Open the chosen setup directly, show Continue only when a save can actually be loaded, and make
-    the browser a table with the full description in a separate panel.
-
-86.1 **MANUAL**: run `make test`; client tests cover direct card switching, save-aware Continue,
-    and the campaign table/details panel. Then check on screen that Map and Campaign open at once
-    with no Next/Back, Continue is absent with no playable save, and campaign descriptions live in
-    their own panel.
-
 ## TBD
 
 1. If the 512 px art masters stutter on first show: smaller copies or load them in the
@@ -156,3 +146,7 @@ file or link later).
     campaign browser with descriptions, chapter counts and average map size, sortable by name,
     chapters or size and filterable by text. Offer Start from beginning (clear progress) and
     Continue from last saved (the existing Load game dialog).
+86. Solo setup still needed a Next click after choosing Map or Campaign, Continue from last saved was
+    offered even with no loadable game, and the campaign browser put long descriptions in the list.
+    Open the chosen setup directly, show Continue only when a save can actually be loaded, and make
+    the browser a table with the full description in a separate panel.
