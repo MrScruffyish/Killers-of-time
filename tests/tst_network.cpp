@@ -864,7 +864,7 @@ private slots:
         QSignalSpy reply(a.get(), &LobbyClient::commandResult);
         a->continueCampaign();
         QTRY_VERIFY_WITH_TIMEOUT(startedA.count() == 2 && reply.count() == 1, 5000);
-        QCOMPARE(reply.at(0).at(1).toObject()["chapter"].toInt(), 2);
+        QCOMPARE(reply.at(0).at(1).toJsonObject()["chapter"].toInt(), 2);
         QCOMPARE(a->view()["campaign"].toObject()["chapter"].toInt(), 2);
         QTRY_COMPARE_WITH_TIMEOUT(a->lobby().slotList.size(), 3, 3000);  // three_realms
         kot::core::CampaignProgress p;
