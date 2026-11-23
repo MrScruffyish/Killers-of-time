@@ -128,6 +128,8 @@ private slots:
         QCOMPARE(b.hero(fresh)->classId, C("death_knight"));
         const Army* now = b.army(b.hero(fresh)->army);
         QCOMPARE(now->stacks.size(), 2);
+        // Humans have three tier-1 ranks, undead two: the middle human rank
+        // becomes the base undead one, and the top rank the upgraded one.
         QCOMPARE(now->stacks[0].unitTypeId(), U("skeleton"));       // tier 1, regular
         QCOMPARE(now->stacks[0].count(), 8);                         // same size
         QCOMPARE(now->stacks[1].unitTypeId(), U("skeleton_warrior"));  // tier 1, upgraded

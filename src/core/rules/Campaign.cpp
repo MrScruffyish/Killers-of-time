@@ -15,16 +15,27 @@
 namespace kot::core {
 
 namespace {
-// Same tier and upgrade rank, but a unit of the hero's own race. If a race has
-// no exact rank at that tier, the closest rank is used; if it has no unit at
-// all for the tier, the stack is left alone. Counts never change, so an army
-// cannot grow across chapters.
+int maxRankForTier(const ContentRegistry& content, RaceId race, int tier) {
+    int result = 0;
+    for (const UnitDef& u : content.units())
+        if (u.race == race && u.tier == tier) result = std::max(result, u.rank);
+    return result;
+}
+
+// Same tier and relative upgrade rank, but a unit of the hero's own race. Races
+// have different chain lengths (humans have three tier-1 ranks, undead two), so
+// scale the source rank into the target chain before choosing the closest unit.
+// If the race has no unit at all for the tier, the stack is left alone. Counts
+// never change, so an army cannot grow across chapters.
 UnitTypeId equivalentUnit(const ContentRegistry& content, RaceId race, const UnitDef& from) {
+    const int sourceMax = maxRankForTier(content, from.race, from.tier);
+    const int targetMax = maxRankForTier(content, race, from.tier);
+    const int wanted = sourceMax > 0 ? std::min(from.rank * (targetMax + 1) / (sourceMax + 1), targetMax) : 0;
     const UnitDef* best = nullptr;
     int bestDistance = std::numeric_limits<int>::max();
     for (const UnitDef& u : content.units()) {
         if (u.race != race || u.tier != from.tier) continue;
-        const int distance = u.rank >= from.rank ? u.rank - from.rank : from.rank - u.rank;
+        const int distance = u.rank >= wanted ? u.rank - wanted : wanted - u.rank;
         if (!best || distance < bestDistance || (distance == bestDistance && u.id.index() < best->id.index())) {
             best = &u;
             bestDistance = distance;
