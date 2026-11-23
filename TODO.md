@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-80. Winning the final battle swallowed the hero's level-up: the game ended before the upgrade could
-    be picked. Let the last level-up be chosen (or applied) before the victory screen so the carried
-    hero reaches the next chapter at the right level.
-80.1 **MANUAL**: run `make test`; the server test covers spending the final pick after the game is
-    over and the client test covers the level-up window coming before the victory screen. Then win a
-    chapter with a level-up and check you can choose the trait before the victory screen appears.
 81. A carried hero changed the race of his units between chapters, which broke the story. Keep his
     race, class and level, but convert the next chapter's starting army into his race at the same
     tier (the choice made in playtesting), so he leads his own people without a snowballing army.
@@ -158,3 +152,6 @@ file or link later).
 79. Battle animations got out of sync: a stack was taken off the board and only then showed the
     arrow (or other hit effect) striking it. Keep the impact and the removal in one ordered
     sequence so the hit lands while the stack is still visible.
+80. Winning the final battle swallowed the hero's level-up: the game ended before the upgrade could
+    be picked. Let the last level-up be chosen (or applied) before the victory screen so the carried
+    hero reaches the next chapter at the right level.
