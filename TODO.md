@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-76. A hostile hero that moved through unexplored land simply appeared at its new tile: no walk,
-    no camera movement. Show him walking in from the last tile the player saw, at the
-    "Other heroes move" speed, and follow him on the map while he walks. Instant stays instant.
-76.1 **MANUAL**: run `make test`; client tests cover the reappearance walk, the camera follow and
-    Instant. Then let an AI hero disappear into unexplored land and come back near your town: he
-    should walk in with the map following him unless "Other heroes move" is Instant.
 77. When another player was eliminated, only the log and the kingdoms panel said so. Show a dialog
     naming the player who just went out; your own elimination keeps its existing dialog and the
     end screen is unchanged.
@@ -170,3 +164,6 @@ file or link later).
 75. A spellcasting stack should be able to cast once per round for as long as its own spell
     points last, and never twice in the same round (even with a morale extra action). The hero's
     one spell per round is separate and still works alongside any stack cast.
+76. A hostile hero that moved through unexplored land simply appeared at its new tile: no walk,
+    no camera movement. Show him walking in from the last tile the player saw, at the
+    "Other heroes move" speed, and follow him on the map while he walks. Instant stays instant.
