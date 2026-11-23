@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-73. When weak monsters offered to join, the hero could stop on the target tile, but the move
-    skipped the arrival actions: a gold mine or artifact under him was not taken. Run the same
-    capture/pickup as an ordinary arrival when the join offer ends on the target.
-73.1 **MANUAL**: run `make test`; the mine-and-artifact join case is covered by a movement test.
-    Then approach a mine or artifact with weak monsters nearby and check it is taken when they
-    offer to join.
 74. Units sent from map dwellings arrived in a town as their base type even when that town had
     built the upgraded dwelling for the chain. Store them as the best upgrade the town can
     recruit at that moment; never downgrade a creature that is already further along.
@@ -179,3 +173,6 @@ file or link later).
     its local server with 100 autosaves so a whole campaign can be inspected afterwards.
 72. The town dialog's "Buy all units here" always said "(trading spare resources if needed)".
     Only show that extra text when the units actually cost more of something than we have.
+73. When weak monsters offered to join, the hero could stop on the target tile, but the move
+    skipped the arrival actions: a gold mine or artifact under him was not taken. Run the same
+    capture/pickup as an ordinary arrival when the join offer ends on the target.
