@@ -25,7 +25,7 @@ UnitTypeId equivalentUnit(const ContentRegistry& content, RaceId race, const Uni
     for (const UnitDef& u : content.units()) {
         if (u.race != race || u.tier != from.tier) continue;
         const int distance = u.rank >= from.rank ? u.rank - from.rank : from.rank - u.rank;
-        if (!best || distance < bestDistance || (distance == bestDistance && u.id.value() < best->id.value())) {
+        if (!best || distance < bestDistance || (distance == bestDistance && u.id.index() < best->id.index())) {
             best = &u;
             bestDistance = distance;
         }
