@@ -17,6 +17,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QTableWidget>
@@ -617,7 +618,7 @@ private slots:
         gs.setWeekEvent(event->id);
         const int heroId = game->view().myHeroes().first()->id;
         gs.hero(core::HeroId(heroId))->pendingTraitPicks = 1;
-        w.client().send(QStringLiteral("pick_trait"), {{"hero", heroId}, {"trait", reg.known().attack.index()}});
+        w.client().sendCommand(QStringLiteral("pick_trait"), {{"hero", heroId}, {"trait", reg.known().attack.index()}});
 
         const auto splashShown = [game, event]() {
             for (Toast* t : game->findChildren<Toast*>())
@@ -677,7 +678,7 @@ private slots:
         loadAction->trigger();
         QTRY_VERIFY_WITH_TIMEOUT(listShown, 5000);
         QTRY_VERIFY_WITH_TIMEOUT(w.currentPage() == QStringLiteral("game") && w.gamePage() != original, 5000);
-        QVERIFY(!w.gamePage()->view().isEmpty());
+        QTRY_VERIFY_WITH_TIMEOUT(!w.gamePage()->view().myHeroes().isEmpty(), 5000);
         QCOMPARE(w.currentPage(), QStringLiteral("game"));
     }
 
@@ -1579,7 +1580,7 @@ private slots:
         before.units = {mine, foe};
         before.active = mine.id;
         ViewBattle after = before;
-        after.units.removeAll(foe);
+        after.units.removeIf([foe](const ViewBattleUnit& u) { return u.id == foe.id; });
 
         BattleView view(&reg);
         view.resize(1000, 620);
@@ -2003,7 +2004,7 @@ private slots:
         for (core::Town& t : gs.towns())
             if (t.owner.value() != myPlayer) t.owner = core::PlayerId();
 
-        w.client().send(QStringLiteral("pick_trait"), {{"hero", heroId}, {"trait", reg.known().attack.index()}});
+        w.client().sendCommand(QStringLiteral("pick_trait"), {{"hero", heroId}, {"trait", reg.known().attack.index()}});
         QTRY_VERIFY_WITH_TIMEOUT(game->findChild<QWidget*>("levelUpDialog") != nullptr, 5000);
         QVERIFY2(!game->findChild<QWidget*>("gameOverDialog"),
                  "the victory screen must wait for the last level-up");
