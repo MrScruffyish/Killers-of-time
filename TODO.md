@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-74. Units sent from map dwellings arrived in a town as their base type even when that town had
-    built the upgraded dwelling for the chain. Store them as the best upgrade the town can
-    recruit at that moment; never downgrade a creature that is already further along.
-74.1 **MANUAL**: run `make test`; dwellings tests cover the upgrade, no downgrade and recruiting
-    the upgraded arrivals. Then send creatures from a map dwelling to a town with an upgraded
-    dwelling and check the upgraded type is waiting there.
 75. A spellcasting stack should be able to cast once per round for as long as its own spell
     points last, and never twice in the same round (even with a morale extra action). The hero's
     one spell per round is separate and still works alongside any stack cast.
@@ -176,3 +170,6 @@ file or link later).
 73. When weak monsters offered to join, the hero could stop on the target tile, but the move
     skipped the arrival actions: a gold mine or artifact under him was not taken. Run the same
     capture/pickup as an ordinary arrival when the join offer ends on the target.
+74. Units sent from map dwellings arrived in a town as their base type even when that town had
+    built the upgraded dwelling for the chain. Store them as the best upgrade the town can
+    recruit at that moment; never downgrade a creature that is already further along.
