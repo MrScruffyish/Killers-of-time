@@ -13,7 +13,10 @@ void makeSingleAnswerDismissable(QDialog* dialog) {
     for (const Qt::Key key : {Qt::Key_Escape, Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space}) {
         auto* shortcut = new QShortcut(QKeySequence(key), dialog);
         shortcut->setContext(Qt::WidgetWithChildrenShortcut);
-        QObject::connect(shortcut, &QShortcut::activated, dialog, [dialog]() { dialog->accept(); });
+        QObject::connect(shortcut, &QShortcut::activated, dialog, [dialog]() {
+            // A key can also reach the dialog's own default button; accept once.
+            if (dialog->isVisible()) dialog->accept();
+        });
     }
 }
 
