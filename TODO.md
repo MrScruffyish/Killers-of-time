@@ -29,13 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-83. There is Save game in the in-game Game menu but no Load game: loading a saved game meant leaving
-    to the lobby first. Add Load game (Ctrl+L) beside Save in that menu so a save can be opened
-    straight from the map or end screen.
-83.1 **MANUAL**: run `make test`; the network test covers the host replacing a running game while a
-    guest is refused, and the client test covers the Game menu loading without a lobby trip. Then
-    save a game, press Ctrl+L on the map and on the end screen and check everyone is placed back in
-    the loaded game.
 84. The "A new week" event stopped the game until its OK button was pressed. Make it a quick
     non-blocking splash/banner (keeping the bell and the log entry) so play is not interrupted.
 84.1 **MANUAL**: run `make test`; the client test checks the fading note, the log entry and the
@@ -149,3 +142,6 @@ file or link later).
     tier (the choice made in playtesting), so he leads his own people without a snowballing army.
 82. Dialogs with a single OK button only closed by clicking it. Let Esc, Enter and Space accept them
     too, without changing dialogs that offer a real choice.
+83. There is Save game in the in-game Game menu but no Load game: loading a saved game meant leaving
+    to the lobby first. Add Load game (Ctrl+L) beside Save in that menu so a save can be opened
+    straight from the map or end screen.
