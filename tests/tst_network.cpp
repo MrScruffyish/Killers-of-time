@@ -459,6 +459,9 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(b->view()["day"].toInt(), savedDay, 3000);
         QCOMPARE(a->view()["currentPlayer"].toInt(), savedTurn);
         QCOMPARE(b->view()["currentPlayer"].toInt(), savedTurn);
+        // The save had Ann to move, so it takes both turns to reach the next day.
+        a->sendCommand(msg::endTurn);
+        QTRY_COMPARE_WITH_TIMEOUT(b->view()["currentPlayer"].toInt(), idB, 3000);
         b->sendCommand(msg::endTurn);
         QTRY_COMPARE_WITH_TIMEOUT(a->view()["day"].toInt(), savedDay + 1, 3000);
     }
@@ -869,7 +872,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(a->lobby().slotList.size(), 3, 3000);  // three_realms
         kot::core::CampaignProgress p;
         QVERIFY(kot::core::loadProgress(saves.filePath("campaign_first_war.json"), &p));
-        QCOMPARE(p.next, 2);
+        QCOMPARE(p.next, 1);  // 0-based index of "three_realms", shown as chapter 2
     }
 
     void theHostMakesARandomMap() {
