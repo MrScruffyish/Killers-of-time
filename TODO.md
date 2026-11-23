@@ -29,11 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-84. The "A new week" event stopped the game until its OK button was pressed. Make it a quick
-    non-blocking splash/banner (keeping the bell and the log entry) so play is not interrupted.
-84.1 **MANUAL**: run `make test`; the client test checks the fading note, the log entry and the
-    absence of a modal dialog. Then play into a new week with an event and check the note appears,
-    the bell rings and you can keep playing without pressing anything.
 
 ## TBD
 
@@ -145,3 +140,5 @@ file or link later).
 83. There is Save game in the in-game Game menu but no Load game: loading a saved game meant leaving
     to the lobby first. Add Load game (Ctrl+L) beside Save in that menu so a save can be opened
     straight from the map or end screen.
+84. The "A new week" event stopped the game until its OK button was pressed. Make it a quick
+    non-blocking splash/banner (keeping the bell and the log entry) so play is not interrupted.
