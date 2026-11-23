@@ -798,6 +798,42 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!a->view().isEmpty(), 5000);
     }
 
+    void hostCanRestartCampaignProgressFromTheLobby() {
+        QTemporaryDir saves;
+        server->setContent(&content);
+        server->setSaveDir(saves.path());
+        const QString progressPath = saves.filePath("campaign_intrinsic-1.json");
+        QFile progress(progressPath);
+        QVERIFY(progress.open(QIODevice::WriteOnly));
+        progress.write(QJsonDocument(QJsonObject{{"campaign", "intrinsic-1"}, {"next", 3}}).toJson());
+        progress.close();
+
+        auto a = connectClient("Ann");
+        QTRY_VERIFY_WITH_TIMEOUT(a->isConnected() && !a->campaigns().isEmpty(), 3000);
+        auto findCampaign = [&a](const QString& id) {
+            for (const QJsonValue& v : a->campaigns())
+                if (v.toObject()["id"].toString() == id) return v.toObject();
+            return QJsonObject();
+        };
+        const QJsonObject before = findCampaign("intrinsic-1");
+        QVERIFY(before["averageWidth"].toInt() > 0);
+        QVERIFY(before["averageHeight"].toInt() > 0);
+        QCOMPARE(before["next"].toInt(), 3);
+        a->setSettings({{"campaign", "intrinsic-1"}});
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().slotList.size(), 5, 5000);
+
+        QSignalSpy reply(a.get(), &LobbyClient::commandResult);
+        a->restartCampaign("intrinsic-1");
+        QTRY_COMPARE_WITH_TIMEOUT(reply.count(), 1, 5000);
+        QCOMPARE(reply.at(0).at(1).toJsonObject()["chapter"].toInt(), 1);
+        QVERIFY(!QFile::exists(progressPath));
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().slotList.size(), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(findCampaign("intrinsic-1")["next"].toInt(), 0, 5000);
+        a->startGame();
+        QTRY_VERIFY_WITH_TIMEOUT(!a->view().isEmpty(), 5000);
+        QCOMPARE(a->view()["campaign"].toObject()["chapter"].toInt(), 1);
+    }
+
     void hostCanAbandonAndResetTheLobby() {
         server->setContent(&content);
         auto a = connectClient("Ann");

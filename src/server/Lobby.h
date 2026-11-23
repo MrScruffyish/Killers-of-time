@@ -69,6 +69,7 @@ public:
     // Scenario ids the host may choose (setSettings "scenario"; empty = random map).
     void setScenarioIds(QStringList ids) { m_scenarioIds = std::move(ids); }
     void setCampaignIds(QStringList ids) { m_campaignIds = std::move(ids); }
+    bool hasCampaign(const QString& id) const { return m_campaignIds.contains(id); }
     // Initial autosaves for a fresh setup (and after reset); 0-100. A host may still
     // change the value with setSettings. The server sets this from its config.
     void setDefaultAutosaves(int count);

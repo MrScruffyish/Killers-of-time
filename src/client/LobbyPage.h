@@ -29,7 +29,7 @@ public:
     // (Player 2) sits at this computer instead of the default AI opponent.
     void setHotSeatSetup(bool on);
     // Campaigns are a solo mode: offer the campaign/map choice only for a local solo host.
-    void setCampaignAllowed(bool on) { m_campaignAllowed = on; }
+    void setCampaignAllowed(bool on);
 
 signals:
     void leaveRequested();
@@ -39,7 +39,8 @@ private slots:
 
 private:
     void makeMap(bool campaignTab);
-    // Apply map/campaign visibility immediately; the lobby reply only reconciles it.
+    void openCampaignPicker();
+    // Apply the wizard step and map/campaign visibility immediately; lobby replies only reconcile it.
     void applyModeVisibility(bool campaign);
 
     net::LobbyClient* m_client;
@@ -71,6 +72,8 @@ private:
     QLabel* m_versions;
     QPushButton* m_modeMap;       // the two solo choices: large checkable cards
     QPushButton* m_modeCampaign;
+    QPushButton* m_nextMode;
+    QPushButton* m_backMode;
     QComboBox* m_scenario;
     QComboBox* m_campaignChoice;
     QLabel* m_scenarioInfo;
@@ -78,6 +81,9 @@ private:
     QPushButton* m_start;
     QPushButton* m_load;
     int m_listSavesSeq = 0;
+    int m_restartSeq = 0;
+    bool m_choosingMode = true;   // solo setup starts on the Map/Campaign cards
+    bool m_pendingCampaign = false;
     QLabel* m_status;
 };
 

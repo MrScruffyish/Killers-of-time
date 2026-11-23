@@ -9,10 +9,13 @@
 #include <QShortcut>
 #include <QJsonObject>
 #include <QLabel>
+#include <QListWidget>
+#include <QListWidgetItem>
 #include <QLayout>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
+#include <QPointer>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -35,6 +38,7 @@
 #include "client/ConnectPage.h"
 #include "client/BattleResultDialog.h"
 #include "client/BattleView.h"
+#include "client/CampaignPickerDialog.h"
 #include "client/Dialogs.h"
 #include "client/GamePage.h"
 #include "client/HeroDialog.h"
@@ -251,13 +255,32 @@ private slots:
         QVERIFY(choice->findData(QStringLiteral("first_war")) >= 0);
         QVERIFY(choice->findData(QStringLiteral("intrinsic-1")) >= 0);
         QCOMPARE(choice->itemData(choice->count() - 1).toString(), QStringLiteral("__random__"));
-        QVERIFY(lobby->findChild<QComboBox*>(QStringLiteral("mapSize"))->isVisible());
+        auto* next = lobby->findChild<QPushButton*>(QStringLiteral("modeNextButton"));
+        auto* back = lobby->findChild<QPushButton*>(QStringLiteral("modeBackButton"));
+        QVERIFY(next && back && next->isVisible() && !back->isVisible());
+        QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("mapSize"))->isVisible());
+        QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("startButton"))->isVisible());
 
         choice->setCurrentIndex(choice->findData(QStringLiteral("intrinsic-1")));
         QTest::mouseClick(campaignChoice, Qt::LeftButton);
+        QCOMPARE(w.client().lobby().settings.campaign, QString());  // nothing is sent until Next
+        QVERIFY(campaignChoice->isChecked());
+        QVERIFY(!choice->isVisible());  // the full browser opens from Next, not this combo
+        QVERIFY(!back->isVisible());    // Back appears once the mode has been committed
+        QVERIFY2(next->text().contains(QStringLiteral("campaign")), qPrintable(next->text()));
+        QTimer::singleShot(0, lobby, [lobby]() {
+            auto* picker = lobby->findChild<QDialog*>(QStringLiteral("campaignPickerDialog"));
+            if (!picker) return;
+            auto* list = picker->findChild<QListWidget*>(QStringLiteral("campaignList"));
+            for (int row = 0; list && row < list->count(); ++row)
+                if (list->item(row)->data(Qt::UserRole).toString() == QStringLiteral("intrinsic-1")) list->setCurrentRow(row);
+            if (auto* start = picker->findChild<QPushButton*>(QStringLiteral("campaignStartButton"))) start->click();
+        });
+        QTest::mouseClick(next, Qt::LeftButton);
         QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().settings.campaign, QStringLiteral("intrinsic-1"), 5000);
         QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().slotList.size(), 2, 5000);
         QTRY_VERIFY_WITH_TIMEOUT(!lobby->findChild<QComboBox*>(QStringLiteral("scenario"))->isVisible(), 5000);
+        QVERIFY(back->isVisible());
         QVERIFY(campaignChoice->isChecked());
         QVERIFY(!mapChoice->isChecked());
         QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("mapSize"))->isVisible());
@@ -270,12 +293,17 @@ private slots:
         QCOMPARE(w.client().lobby().slotList[0].kind, net::SlotKind::Human);
         QCOMPARE(w.client().lobby().slotList[1].kind, net::SlotKind::Ai);
 
-        // Back to a map: the ordinary setup is offered again.
-        QTest::mouseClick(mapChoice, Qt::LeftButton);
-        QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().slotList.size(), 4, 5000);
-        QTRY_VERIFY_WITH_TIMEOUT(lobby->findChild<QComboBox*>(QStringLiteral("scenario"))->isVisible(), 5000);
+        // Back to the mode cards, then Next commits a map and restores the ordinary setup.
+        QTest::mouseClick(back, Qt::LeftButton);
+        QVERIFY(mode->isVisible());
         QVERIFY(mapChoice->isChecked());
         QVERIFY(!campaignChoice->isChecked());
+        QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("startButton"))->isVisible());
+        QTest::mouseClick(next, Qt::LeftButton);
+        QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().settings.campaign, QString(), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().slotList.size(), 4, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(lobby->findChild<QComboBox*>(QStringLiteral("scenario"))->isVisible(), 5000);
+        QVERIFY(mode->isVisible());  // the cards stay as a go-back button
     }
 
     // Switching mode hides the other setup at once, without waiting for the server
@@ -297,9 +325,11 @@ private slots:
         auto* mapChoice = lobby->findChild<QPushButton*>(QStringLiteral("gameModeMap"));
         auto* campaignChoice = lobby->findChild<QPushButton*>(QStringLiteral("gameModeCampaign"));
         auto* choice = lobby->findChild<QComboBox*>(QStringLiteral("campaignChoice"));
-        QVERIFY(scenario && mapSize && mapChoice && campaignChoice && choice);
-        QVERIFY(scenario->isVisible());
-        QVERIFY(mapSize->isVisible());
+        auto* next = lobby->findChild<QPushButton*>(QStringLiteral("modeNextButton"));
+        auto* back = lobby->findChild<QPushButton*>(QStringLiteral("modeBackButton"));
+        QVERIFY(scenario && mapSize && mapChoice && campaignChoice && choice && next && back);
+        QVERIFY(!scenario->isVisible());  // the mode cards come first
+        QVERIFY(!mapSize->isVisible());
 
         choice->setCurrentIndex(choice->findData(QStringLiteral("intrinsic-1")));
         campaignChoice->click();  // synchronous: no event loop, so no lobby reply yet
@@ -309,16 +339,18 @@ private slots:
         QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("difficulty"))->isVisible());
         QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("makeMapButton"))->isVisible());
         QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("loadButton"))->isVisible());
-        QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("kind0"))->isVisible());
-        QVERIFY(choice->isVisible());
+        QVERIFY(!choice->isVisible());
+        QVERIFY(!back->isVisible());
         QVERIFY(campaignChoice->isChecked() && !mapChoice->isChecked());
 
-        // Back to a map: the ordinary setup returns immediately too.
+        // Switching the card back to Map keeps the other setup hidden until Next.
         mapChoice->click();
+        QVERIFY(!scenario->isVisible());
+        QVERIFY(mapChoice->isChecked() && !campaignChoice->isChecked());
+        next->click();
         QVERIFY(scenario->isVisible());
         QVERIFY(mapSize->isVisible());
         QVERIFY(!choice->isVisible());
-        QVERIFY(mapChoice->isChecked() && !campaignChoice->isChecked());
     }
 
     // Hot seat and network games keep the map-based lobby: no campaign choice there.
@@ -336,6 +368,54 @@ private slots:
         QVERIFY(!w.lobbyPage()->findChild<QPushButton*>(QStringLiteral("gameModeMap"))->isVisible());
         QVERIFY(!w.lobbyPage()->findChild<QPushButton*>(QStringLiteral("gameModeCampaign"))->isVisible());
         QVERIFY(w.lobbyPage()->findChild<QComboBox*>(QStringLiteral("scenario"))->isVisible());
+    }
+
+    void campaignBrowserFiltersSortsAndOffersBothStarts() {
+        const QJsonArray campaigns{
+            QJsonObject{{"id", "alpha"}, {"name", "Alpha Codex"}, {"description", "Study old books"},
+                        {"chapters", QJsonArray{"First", "Second"}}, {"averageWidth", 48}, {"averageHeight", 48}, {"next", 1}},
+            QJsonObject{{"id", "huge"}, {"name", "Wide War"}, {"description", "A very wide war"},
+                        {"chapters", QJsonArray{"One", "Two", "Three"}}, {"averageWidth", 96}, {"averageHeight", 96}, {"next", 0}},
+        };
+        const auto choose = [](CampaignPickerDialog& dialog, const QString& id) {
+            auto* list = dialog.findChild<QListWidget*>(QStringLiteral("campaignList"));
+            Q_ASSERT(list);
+            for (int row = 0; row < list->count(); ++row)
+                if (list->item(row)->data(Qt::UserRole).toString() == id) list->setCurrentRow(row);
+        };
+
+        CampaignPickerDialog dialog(campaigns, QStringLiteral("alpha"));
+        auto* list = dialog.findChild<QListWidget*>(QStringLiteral("campaignList"));
+        auto* filter = dialog.findChild<QLineEdit*>(QStringLiteral("campaignFilter"));
+        auto* sort = dialog.findChild<QComboBox*>(QStringLiteral("campaignSort"));
+        auto* details = dialog.findChild<QLabel*>(QStringLiteral("campaignDetails"));
+        QVERIFY(list && filter && sort && details);
+        QCOMPARE(list->count(), 3);  // both campaigns and the random generator
+        QCOMPARE(dialog.chosenCampaign(), QStringLiteral("alpha"));
+        QVERIFY(details->text().contains(QStringLiteral("Saved progress starts at chapter 2")));
+        filter->setText(QStringLiteral("wide"));
+        QCOMPARE(list->count(), 1);
+        QCOMPARE(list->item(0)->data(Qt::UserRole).toString(), QStringLiteral("huge"));
+        filter->clear();
+        sort->setCurrentIndex(2);  // largest map first
+        QCOMPARE(list->item(0)->data(Qt::UserRole).toString(), QStringLiteral("huge"));
+        sort->setCurrentIndex(0);
+        QCOMPARE(list->item(0)->data(Qt::UserRole).toString(), QStringLiteral("alpha"));
+
+        choose(dialog, QStringLiteral("huge"));
+        auto* more = dialog.findChild<QPushButton*>(QStringLiteral("campaignContinueButton"));
+        QVERIFY(more && more->isEnabled());
+        more->click();
+        QCOMPARE(int(dialog.result()), int(QDialog::Accepted));
+        QCOMPARE(int(dialog.action()), int(CampaignPickerDialog::Action::LoadSave));
+        QCOMPARE(dialog.chosenCampaign(), QStringLiteral("huge"));
+
+        CampaignPickerDialog fresh(campaigns, QStringLiteral("alpha"));
+        choose(fresh, QStringLiteral("alpha"));
+        fresh.findChild<QPushButton*>(QStringLiteral("campaignStartButton"))->click();
+        QCOMPARE(int(fresh.result()), int(QDialog::Accepted));
+        QCOMPARE(int(fresh.action()), int(CampaignPickerDialog::Action::StartBeginning));
+        QCOMPARE(fresh.chosenCampaign(), QStringLiteral("alpha"));
     }
 
     // Saving asks for a name in a roomy dialog, not the tiny stock one.
@@ -654,7 +734,7 @@ private slots:
         QVERIFY(start && start->isEnabled());
         QTest::mouseClick(start, Qt::LeftButton);
         QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("game"), 5000);
-        GamePage* original = w.gamePage();
+        QPointer<GamePage> original = w.gamePage();
         QVERIFY(original);
         QTRY_VERIFY_WITH_TIMEOUT(!original->view().myHeroes().isEmpty(), 5000);
 
@@ -677,7 +757,7 @@ private slots:
         watcher.start();
         loadAction->trigger();
         QTRY_VERIFY_WITH_TIMEOUT(listShown, 5000);
-        QTRY_VERIFY_WITH_TIMEOUT(w.currentPage() == QStringLiteral("game") && w.gamePage() != original, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(w.currentPage() == QStringLiteral("game") && original.isNull() && w.gamePage(), 5000);
         QTRY_VERIFY_WITH_TIMEOUT(!w.gamePage()->view().myHeroes().isEmpty(), 5000);
         QCOMPARE(w.currentPage(), QStringLiteral("game"));
     }

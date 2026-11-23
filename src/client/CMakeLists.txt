@@ -34,6 +34,8 @@ add_library(kot_client_lib STATIC
     LobbyPage.cpp
     LoadDialog.h
     LoadDialog.cpp
+    CampaignPickerDialog.h
+    CampaignPickerDialog.cpp
     SaveGameDialog.h
     SaveGameDialog.cpp
     Panels.h

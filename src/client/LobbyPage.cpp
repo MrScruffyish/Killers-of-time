@@ -1,6 +1,7 @@
 #include "client/LobbyPage.h"
 
 #include "client/Art.h"
+#include "client/CampaignPickerDialog.h"
 #include "client/Dialogs.h"
 #include "client/LoadDialog.h"
 #include "client/MapMakerDialog.h"
@@ -113,22 +114,47 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
                               QStringLiteral("modeCampaignTitle"), QStringLiteral("modeCampaignHint"));
     modeLayout->addWidget(m_modeMap);
     modeLayout->addWidget(m_modeCampaign);
+    auto* modeButtons = new QHBoxLayout();
+    m_backMode = new QPushButton(tr("Back"), this);
+    m_backMode->setObjectName(QStringLiteral("modeBackButton"));
+    m_backMode->setVisible(false);
+    m_nextMode = new QPushButton(tr("Next"), this);
+    m_nextMode->setObjectName(QStringLiteral("modeNextButton"));
+    m_nextMode->setDefault(true);
+    modeButtons->addStretch(1);
+    modeButtons->addWidget(m_backMode);
+    modeButtons->addWidget(m_nextMode);
+    modeLayout->addLayout(modeButtons);
     outer->addWidget(m_modeHolder);
     m_modeMap->setChecked(true);
     connect(m_modeMap, &QPushButton::clicked, this, [this](bool on) {
         if (!on) return;
-        applyModeVisibility(false);  // hide the campaign picker now, don't wait for the server
-        m_client->setSettings({{"scenario", m_scenario->currentData().toString()}, {"campaign", QString()}});
+        m_pendingCampaign = false;  // only Next sends this to the server
+        applyModeVisibility(false);
     });
     connect(m_modeCampaign, &QPushButton::clicked, this, [this](bool on) {
         if (!on) return;
-        const QString id = m_campaignChoice->currentData().toString();
-        if (id == QLatin1String("__random__")) {  // generate one first, then play it
-            makeMap(true);
+        m_pendingCampaign = true;
+        applyModeVisibility(true);
+    });
+    connect(m_nextMode, &QPushButton::clicked, this, [this]() {
+        if (!m_campaignAllowed) {  // not a solo host: keep the ordinary setup
+            m_choosingMode = false;
+            applyModeVisibility(false);
             return;
         }
-        applyModeVisibility(true);  // hide the map setup now, don't wait for the server
-        if (!id.isEmpty()) m_client->setSettings({{"campaign", id}});
+        if (!m_pendingCampaign) {
+            m_choosingMode = false;
+            m_client->setSettings({{"scenario", m_scenario->currentData().toString()}, {"campaign", QString()}});
+            applyModeVisibility(false);
+            return;
+        }
+        openCampaignPicker();
+    });
+    connect(m_backMode, &QPushButton::clicked, this, [this]() {
+        m_choosingMode = true;
+        m_pendingCampaign = false;
+        applyModeVisibility(false);
     });
 
     m_slotHolder = new QWidget(this);
@@ -154,19 +180,14 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     m_campaignChoice = new QComboBox(this);
     m_campaignChoice->setObjectName("campaignChoice");
     campaignRow->addWidget(m_campaignChoice);
+    auto* browse = new QPushButton(tr("Browse..."), this);
+    browse->setObjectName(QStringLiteral("campaignBrowseButton"));
+    campaignRow->addWidget(browse);
     m_campaignNote = new QLabel(this);
     m_campaignNote->setWordWrap(true);
     campaignRow->addWidget(m_campaignNote, 1);
     outer->addWidget(m_campaignHolder);
-    connect(m_campaignChoice, &QComboBox::activated, this, [this](int) {
-        const QString id = m_campaignChoice->currentData().toString();
-        if (id == QLatin1String("__random__")) {
-            makeMap(true);
-            return;
-        }
-        applyModeVisibility(true);
-        if (!id.isEmpty()) m_client->setSettings({{"campaign", id}});
-    });
+    connect(browse, &QPushButton::clicked, this, &LobbyPage::openCampaignPicker);
 
     m_setupRows = new QWidget(this);
     auto* setupRows = new QVBoxLayout(m_setupRows);
@@ -335,15 +356,25 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     });
     connect(m_load, &QPushButton::clicked, this, &LobbyPage::requestLoad);
     connect(m_makeMap, &QPushButton::clicked, this, [this]() { makeMap(false); });
+    connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject&) {
+        if (replyTo == 0 || replyTo != m_restartSeq) return;
+        m_restartSeq = 0;
+        m_choosingMode = false;
+        m_pendingCampaign = false;
+        applyModeVisibility(true);
+        m_status->clear();
+    });
     connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject& info) {
         if (replyTo == 0 || replyTo != m_makeSeq) return;
         m_makeSeq = 0;
         // Play it: choose the new scenario or campaign (and leave the other mode).
         if (info["kind"].toString() == QLatin1String("campaign"))
-            m_client->setSettings({{"campaign", info["id"].toString()}});
+            m_restartSeq = m_client->restartCampaign(info["id"].toString());
         else
             m_client->setSettings({{"scenario", info["id"].toString()}, {"campaign", QString()}});
         m_status->setText(tr("Made \"%1\" and chose it.").arg(m_makeParams["name"].toString()));
+        m_choosingMode = false;
+        m_pendingCampaign = info["kind"].toString() == QLatin1String("campaign");
     });
     connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject& info) {
         if (replyTo == 0 || replyTo != m_listSavesSeq) return;
@@ -398,15 +429,50 @@ void LobbyPage::setHotSeatSetup(bool on) {
     m_defaultOpponentAdded = false;  // this is a new connection; set the lobby up once
 }
 
+void LobbyPage::setCampaignAllowed(bool on) {
+    m_campaignAllowed = on;
+    if (!on) m_choosingMode = false;  // hot-seat/network games keep the ordinary map setup
+}
+
+void LobbyPage::openCampaignPicker() {
+    CampaignPickerDialog dialog(m_client->campaigns(), m_campaignChoice->currentData().toString(), this);
+    if (dialog.exec() != QDialog::Accepted) return;
+    const QString id = dialog.chosenCampaign();
+    if (id.isEmpty()) return;
+    if (id == QLatin1String("__random__")) {
+        makeMap(true);
+        return;
+    }
+    if (dialog.action() == CampaignPickerDialog::Action::LoadSave) {
+        m_choosingMode = false;
+        m_pendingCampaign = false;
+        applyModeVisibility(true);
+        requestLoad();
+        return;
+    }
+    m_restartSeq = m_client->restartCampaign(id);
+    m_status->setStyleSheet(QString());
+    m_status->setText(tr("Starting the campaign at chapter 1..."));
+}
+
 void LobbyPage::applyModeVisibility(bool campaign) {
-    // A campaign has no map or slot settings to show: the pickers, rules, slots and
-    // map-generation button are all hidden. Only the campaign and Start remain.
-    m_mapHolder->setVisible(!campaign);
-    m_slotHolder->setVisible(!campaign);
-    m_setupRows->setVisible(!campaign);
-    m_campaignHolder->setVisible(campaign);
-    m_makeMap->setVisible(!campaign);
-    m_load->setVisible(!campaign);
+    // Step one is the Map/Campaign choice. Next commits it and reveals the chosen setup.
+    const bool shownCampaign = m_choosingMode ? m_pendingCampaign : campaign;
+    {
+        const QSignalBlocker mapBlock(m_modeMap), campaignBlock(m_modeCampaign);
+        m_modeMap->setChecked(!shownCampaign);
+        m_modeCampaign->setChecked(shownCampaign);
+    }
+    m_nextMode->setText(m_pendingCampaign ? tr("Choose campaign") : tr("Next"));
+    m_modeHolder->setVisible(m_campaignAllowed);
+    m_backMode->setVisible(!m_choosingMode);
+    m_mapHolder->setVisible(!m_choosingMode && !campaign);
+    m_slotHolder->setVisible(!m_choosingMode && !campaign);
+    m_setupRows->setVisible(!m_choosingMode && !campaign);
+    m_campaignHolder->setVisible(!m_choosingMode && campaign);
+    m_makeMap->setVisible(!m_choosingMode && !campaign);
+    m_load->setVisible(!m_choosingMode && !campaign);
+    m_start->setVisible(!m_choosingMode);
 }
 
 void LobbyPage::rebuild() {
@@ -496,14 +562,13 @@ void LobbyPage::rebuild() {
 
     const bool campaign = !lobby.settings.campaign.isEmpty() && m_campaignAllowed;
     {
+        const bool shownCampaign = m_choosingMode ? m_pendingCampaign : campaign;
         const QSignalBlocker mapBlock(m_modeMap), campaignBlock(m_modeCampaign);
-        m_modeMap->setChecked(!campaign);
-        m_modeCampaign->setChecked(campaign);
+        m_modeMap->setChecked(!shownCampaign);
+        m_modeCampaign->setChecked(shownCampaign);
     }
     m_modeMap->setEnabled(host && m_campaignAllowed);
     m_modeCampaign->setEnabled(host && m_campaignAllowed);
-    m_modeHolder->setVisible(m_campaignAllowed);
-
     QString info = tr("A new random map with the size and seed below.");
     QString scenarioId = lobby.settings.scenario;
     QString campaignText;
@@ -545,8 +610,11 @@ void LobbyPage::rebuild() {
                        static_cast<QWidget*>(m_fog), static_cast<QWidget*>(m_hidden)})
         w->setEnabled(host && !campaign);
     m_start->setEnabled(host);
-    m_load->setEnabled(host && !campaign);
+    m_start->setVisible(!m_choosingMode);
+    m_load->setEnabled(host);
     m_makeMap->setEnabled(host && !campaign);
+    m_nextMode->setEnabled(host);
+    m_backMode->setEnabled(host);
     m_start->setToolTip(host ? QString() : tr("Only the host can start the game"));
 
     applyModeVisibility(campaign);

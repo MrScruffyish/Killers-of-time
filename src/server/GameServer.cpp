@@ -100,20 +100,40 @@ QJsonArray GameServer::campaignsJson() const {
                 seen << c.id;
                 all << c;
             }
+    const auto scenarioSize = [this](const QString& id, int* width, int* height) {
+        for (const QJsonValue& v : m_scenarios) {
+            const QJsonObject s = v.toObject();
+            if (s["id"].toString() != id) continue;
+            *width = s["width"].toInt();
+            *height = s["height"].toInt();
+            return true;
+        }
+        return false;
+    };
     for (const core::CampaignDef& c : all) {
         core::CampaignProgress p;
         if (!m_saveDir.isEmpty()) core::loadProgress(QDir(m_saveDir).filePath("campaign_" + c.id + ".json"), &p);
         QJsonArray chapters, seats;
+        int totalWidth = 0, totalHeight = 0, knownSizes = 0;
         for (const QString& s : c.scenarios) {
             QString name = s;
             for (const QJsonValue& v : m_scenarios)
                 if (v.toObject()["id"].toString() == s) name = v.toObject()["name"].toString();
             chapters.append(name);
             seats.append(scenarioSeats(s));
+            int width = 0, height = 0;
+            if (scenarioSize(s, &width, &height)) {
+                totalWidth += width;
+                totalHeight += height;
+                ++knownSizes;
+            }
         }
+        const int averageWidth = knownSizes ? (totalWidth + knownSizes / 2) / knownSizes : 0;
+        const int averageHeight = knownSizes ? (totalHeight + knownSizes / 2) / knownSizes : 0;
         list.append(QJsonObject{{"id", c.id}, {"name", c.name}, {"description", c.description},
                                 {"chapters", chapters}, {"chapterIds", QJsonArray::fromStringList(c.scenarios)},
-                                {"seats", seats}, {"next", p.next}});
+                                {"seats", seats}, {"next", p.next},
+                                {"averageWidth", averageWidth}, {"averageHeight", averageHeight}});
     }
     return list;
 }
@@ -369,6 +389,9 @@ void GameServer::handleLobbyMessage(Client& client, const Message& message) {
     } else if (message.type == net::msg::continueCampaign) {
         continueCampaign(id, message);
         return;
+    } else if (message.type == net::msg::restartCampaign) {
+        restartCampaign(id, message);
+        return;
     } else if (m_session && m_session->active()) {
         const qint64 started = net::timing::now();
         const CommandResult command = m_session->handle(id, message);
@@ -532,6 +555,44 @@ void GameServer::continueCampaign(int clientId, const net::Message& request) {
     reply(client, request, {{"campaign", campaign}, {"chapter", progress.next + 1}});
     qCInfo(lcKotServer) << "Continuing" << campaign << "at chapter" << progress.next + 1;
     startGame();
+}
+
+void GameServer::restartCampaign(int clientId, const net::Message& request) {
+    Client& client = m_clients[clientId];
+    if (m_lobby.state().started && (!m_session || !m_session->active())) {
+        m_lobby.reset();
+        broadcastLobby();
+    }
+    if (m_session && m_session->active()) {
+        sendError(client, "game_running", "finish or leave this game first", request.seq);
+        return;
+    }
+    if (clientId != m_lobby.hostId()) {
+        sendError(client, "not_host", "only the host can start a campaign", request.seq);
+        return;
+    }
+    const QString campaign = request.body.value("campaign").toString();
+    if (campaign.isEmpty() || !m_lobby.hasCampaign(campaign)) {
+        sendError(client, "unknown_campaign", "there is no such campaign", request.seq);
+        return;
+    }
+    if (!m_saveDir.isEmpty()) {
+        const QString path = QDir(m_saveDir).filePath("campaign_" + campaign + ".json");
+        if (QFile::exists(path) && !QFile::remove(path)) {
+            sendError(client, "failed", "the saved campaign progress could not be cleared", request.seq);
+            return;
+        }
+    }
+    LobbyResult result = m_lobby.setSettings(clientId, {{"campaign", campaign}});
+    if (result.ok) result = m_lobby.setCampaignSeats(campaignSeats(campaign));
+    if (!result.ok) {
+        sendError(client, result.code, result.message, request.seq);
+        return;
+    }
+    reply(client, request, {{"campaign", campaign}, {"chapter", 1}});
+    sendContentLists();
+    broadcastLobby();
+    qCInfo(lcKotServer) << "Restarting" << campaign << "at chapter 1";
 }
 
 void GameServer::autosave() {

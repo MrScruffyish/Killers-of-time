@@ -308,7 +308,9 @@ story rewards: a `FindArtifact` chapter's prize is kept in `artifacts` (by key),
 `legacy` `spells` and `monuments` are kept in the same progress file; all are applied at the
 start of later chapters (spells to the carried hero, monuments to his capital). Other loot does
 not carry over. These saved lists are preserved when later chapters are won. A lost chapter can
-be played again; after the last chapter the campaign starts over.
+be played again; after the last chapter the campaign starts over. Choosing Start from beginning in
+setup deletes this file so the campaign starts again at chapter 1; Continue from last saved instead
+loads an ordinary saved game through the load dialog.
 
 ## Unit spells (`spells` and `spellPoints` in units/<id>.json)
 A unit with `spells` (battle spells) and `spellPoints` may cast one instead of acting; its pool

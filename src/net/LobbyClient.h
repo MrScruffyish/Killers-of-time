@@ -63,6 +63,8 @@ public:
     int abandonGame() { return send(msg::abandonGame); }
     // Host only: after winning a campaign chapter, start the next one for everyone.
     int continueCampaign() { return send(msg::continueCampaign); }
+    // Host only, in the lobby: clear this campaign's saved progress and select chapter 1.
+    int restartCampaign(const QString& campaign) { return send(msg::restartCampaign, {{"campaign", campaign}}); }
     // Players of a running game nobody plays now: [{id, name}] (from welcome or game_loaded).
     const QJsonArray& freePlayers() const { return m_freePlayers; }
     // The latest view the server sent (empty before the game starts) and who we are.

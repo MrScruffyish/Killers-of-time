@@ -29,6 +29,15 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+85. Selecting Codex always resumed its saved progress, so a new game opened at chapter 2. Make the
+    solo setup a two-step choice: confirm Map or Campaign with Next and go Back, then show a full
+    campaign browser with descriptions, chapter counts and average map size, sortable by name,
+    chapters or size and filterable by text. Offer Start from beginning (clear progress) and
+    Continue from last saved (the existing Load game dialog).
+
+85.1 **MANUAL**: run `make test`; network tests cover clearing progress and campaign metadata,
+    and client tests cover Next/Back, filtering/sorting and both start buttons. Then choose Codex
+    on screen, check the browser and start at chapter 1, and try Continue from last saved.
 
 ## TBD
 
