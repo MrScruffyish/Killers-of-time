@@ -114,47 +114,20 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
                               QStringLiteral("modeCampaignTitle"), QStringLiteral("modeCampaignHint"));
     modeLayout->addWidget(m_modeMap);
     modeLayout->addWidget(m_modeCampaign);
-    auto* modeButtons = new QHBoxLayout();
-    m_backMode = new QPushButton(tr("Back"), this);
-    m_backMode->setObjectName(QStringLiteral("modeBackButton"));
-    m_backMode->setVisible(false);
-    m_nextMode = new QPushButton(tr("Next"), this);
-    m_nextMode->setObjectName(QStringLiteral("modeNextButton"));
-    m_nextMode->setDefault(true);
-    modeButtons->addStretch(1);
-    modeButtons->addWidget(m_backMode);
-    modeButtons->addWidget(m_nextMode);
-    modeLayout->addLayout(modeButtons);
     outer->addWidget(m_modeHolder);
     m_modeMap->setChecked(true);
+    // The cards are tabs: clicking one opens that setup straight away, with no Next step.
     connect(m_modeMap, &QPushButton::clicked, this, [this](bool on) {
         if (!on) return;
-        m_pendingCampaign = false;  // only Next sends this to the server
+        m_campaignMode = false;
         applyModeVisibility(false);
+        m_client->setSettings({{"scenario", m_scenario->currentData().toString()}, {"campaign", QString()}});
     });
     connect(m_modeCampaign, &QPushButton::clicked, this, [this](bool on) {
         if (!on) return;
-        m_pendingCampaign = true;
+        m_campaignMode = true;
         applyModeVisibility(true);
-    });
-    connect(m_nextMode, &QPushButton::clicked, this, [this]() {
-        if (!m_campaignAllowed) {  // not a solo host: keep the ordinary setup
-            m_choosingMode = false;
-            applyModeVisibility(false);
-            return;
-        }
-        if (!m_pendingCampaign) {
-            m_choosingMode = false;
-            m_client->setSettings({{"scenario", m_scenario->currentData().toString()}, {"campaign", QString()}});
-            applyModeVisibility(false);
-            return;
-        }
         openCampaignPicker();
-    });
-    connect(m_backMode, &QPushButton::clicked, this, [this]() {
-        m_choosingMode = true;
-        m_pendingCampaign = false;
-        applyModeVisibility(false);
     });
 
     m_slotHolder = new QWidget(this);
@@ -359,8 +332,7 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject&) {
         if (replyTo == 0 || replyTo != m_restartSeq) return;
         m_restartSeq = 0;
-        m_choosingMode = false;
-        m_pendingCampaign = false;
+        m_campaignMode = true;
         applyModeVisibility(true);
         m_status->clear();
     });
@@ -373,8 +345,8 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
         else
             m_client->setSettings({{"scenario", info["id"].toString()}, {"campaign", QString()}});
         m_status->setText(tr("Made \"%1\" and chose it.").arg(m_makeParams["name"].toString()));
-        m_choosingMode = false;
-        m_pendingCampaign = info["kind"].toString() == QLatin1String("campaign");
+        m_campaignMode = info["kind"].toString() == QLatin1String("campaign");
+        applyModeVisibility(m_campaignMode);
     });
     connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject& info) {
         if (replyTo == 0 || replyTo != m_listSavesSeq) return;
@@ -389,6 +361,12 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
         }
         LoadDialog dialog(games, this);
         if (dialog.exec() == QDialog::Accepted && !dialog.chosen().isEmpty()) m_client->loadGame(dialog.chosen());
+    });
+    connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject& info) {
+        if (replyTo == 0 || replyTo != m_saveInfoSeq) return;
+        m_saveInfoSeq = 0;
+        m_hasPlayableSave = CampaignPickerDialog::hasPlayableSave(info["games"].toArray());
+        if (m_picker) m_picker->setHasPlayableSave(m_hasPlayableSave);
     });
     // Only send what the user really changed (editingFinished also fires when focus just moves away).
     connect(m_mapSize, &QComboBox::activated, this, [this](int) {
@@ -431,48 +409,74 @@ void LobbyPage::setHotSeatSetup(bool on) {
 
 void LobbyPage::setCampaignAllowed(bool on) {
     m_campaignAllowed = on;
-    if (!on) m_choosingMode = false;  // hot-seat/network games keep the ordinary map setup
+    if (!on) m_campaignMode = false;  // hot-seat/network games keep the ordinary map setup
 }
 
 void LobbyPage::openCampaignPicker() {
-    CampaignPickerDialog dialog(m_client->campaigns(), m_campaignChoice->currentData().toString(), this);
-    if (dialog.exec() != QDialog::Accepted) return;
-    const QString id = dialog.chosenCampaign();
-    if (id.isEmpty()) return;
-    if (id == QLatin1String("__random__")) {
-        makeMap(true);
+    if (m_picker) {
+        m_picker->raise();
+        m_picker->activateWindow();
         return;
     }
-    if (dialog.action() == CampaignPickerDialog::Action::LoadSave) {
-        m_choosingMode = false;
-        m_pendingCampaign = false;
+    m_saveInfoSeq = m_client->listSaves();  // learn whether Continue from last saved is possible
+    m_picker = new CampaignPickerDialog(m_client->campaigns(), m_campaignChoice->currentData().toString(), m_hasPlayableSave, this);
+    m_picker->setAttribute(Qt::WA_DeleteOnClose);
+    connect(m_picker, &QDialog::finished, this, [this](int result) {
+        if (result != QDialog::Accepted) {
+            if (m_client->lobby().settings.campaign.isEmpty()) {  // cancelling a fresh choice goes back to Map
+                m_campaignMode = false;
+                applyModeVisibility(false);
+            }
+            return;
+        }
+        const QString id = m_picker->chosenCampaign();
+        const CampaignPickerDialog::Action action = m_picker->action();
+        if (id.isEmpty()) {
+            m_campaignMode = !m_client->lobby().settings.campaign.isEmpty();
+            applyModeVisibility(m_campaignMode);
+            return;
+        }
+        if (id == QLatin1String("__random__")) {
+            makeMap(true);
+            return;
+        }
+        if (action == CampaignPickerDialog::Action::LoadSave) {
+            m_campaignMode = true;
+            applyModeVisibility(true);
+            requestLoad();
+            return;
+        }
+        m_campaignMode = true;
         applyModeVisibility(true);
-        requestLoad();
-        return;
-    }
-    m_restartSeq = m_client->restartCampaign(id);
-    m_status->setStyleSheet(QString());
-    m_status->setText(tr("Starting the campaign at chapter 1..."));
+        m_restartSeq = m_client->restartCampaign(id);
+        m_status->setStyleSheet(QString());
+        m_status->setText(tr("Starting the campaign at chapter 1..."));
+    });
+    m_picker->show();
 }
 
 void LobbyPage::applyModeVisibility(bool campaign) {
-    // Step one is the Map/Campaign choice. Next commits it and reveals the chosen setup.
-    const bool shownCampaign = m_choosingMode ? m_pendingCampaign : campaign;
+    // The cards are always visible in solo setup and act like tabs; the server reply
+    // only reconciles which one is checked.
     {
         const QSignalBlocker mapBlock(m_modeMap), campaignBlock(m_modeCampaign);
-        m_modeMap->setChecked(!shownCampaign);
-        m_modeCampaign->setChecked(shownCampaign);
+        m_modeMap->setChecked(!campaign);
+        m_modeCampaign->setChecked(campaign);
     }
-    m_nextMode->setText(m_pendingCampaign ? tr("Choose campaign") : tr("Next"));
     m_modeHolder->setVisible(m_campaignAllowed);
-    m_backMode->setVisible(!m_choosingMode);
-    m_mapHolder->setVisible(!m_choosingMode && !campaign);
-    m_slotHolder->setVisible(!m_choosingMode && !campaign);
-    m_setupRows->setVisible(!m_choosingMode && !campaign);
-    m_campaignHolder->setVisible(!m_choosingMode && campaign);
-    m_makeMap->setVisible(!m_choosingMode && !campaign);
-    m_load->setVisible(!m_choosingMode && !campaign);
-    m_start->setVisible(!m_choosingMode);
+    m_mapHolder->setVisible(!campaign);
+    m_slotHolder->setVisible(!campaign);
+    m_setupRows->setVisible(!campaign);
+    m_campaignHolder->setVisible(campaign);
+    m_makeMap->setVisible(!campaign);
+    m_load->setVisible(!campaign);
+    m_start->setVisible(true);
+    const bool host = m_client->isHost();
+    const bool campaignReady = !campaign || !m_client->lobby().settings.campaign.isEmpty();
+    m_start->setEnabled(host && campaignReady);
+    m_start->setToolTip(!host ? tr("Only the host can start the game")
+                              : campaignReady ? QString() : tr("Choose a campaign first"));
+    m_load->setEnabled(host);
 }
 
 void LobbyPage::rebuild() {
@@ -561,12 +565,7 @@ void LobbyPage::rebuild() {
     m_campaignChoice->setEnabled(host);
 
     const bool campaign = !lobby.settings.campaign.isEmpty() && m_campaignAllowed;
-    {
-        const bool shownCampaign = m_choosingMode ? m_pendingCampaign : campaign;
-        const QSignalBlocker mapBlock(m_modeMap), campaignBlock(m_modeCampaign);
-        m_modeMap->setChecked(!shownCampaign);
-        m_modeCampaign->setChecked(shownCampaign);
-    }
+    m_campaignMode = campaign;
     m_modeMap->setEnabled(host && m_campaignAllowed);
     m_modeCampaign->setEnabled(host && m_campaignAllowed);
     QString info = tr("A new random map with the size and seed below.");
@@ -609,13 +608,7 @@ void LobbyPage::rebuild() {
     for (QWidget* w : {static_cast<QWidget*>(m_difficulty), static_cast<QWidget*>(m_defeat), static_cast<QWidget*>(m_autosaves),
                        static_cast<QWidget*>(m_fog), static_cast<QWidget*>(m_hidden)})
         w->setEnabled(host && !campaign);
-    m_start->setEnabled(host);
-    m_start->setVisible(!m_choosingMode);
-    m_load->setEnabled(host);
     m_makeMap->setEnabled(host && !campaign);
-    m_nextMode->setEnabled(host);
-    m_backMode->setEnabled(host);
-    m_start->setToolTip(host ? QString() : tr("Only the host can start the game"));
 
     applyModeVisibility(campaign);
 

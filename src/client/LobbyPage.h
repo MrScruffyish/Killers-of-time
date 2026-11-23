@@ -1,7 +1,9 @@
 #pragma once
 
+#include <QPointer>
 #include <QWidget>
 
+#include "client/CampaignPickerDialog.h"
 #include "net/LobbyClient.h"
 
 class QGridLayout;
@@ -40,7 +42,7 @@ private slots:
 private:
     void makeMap(bool campaignTab);
     void openCampaignPicker();
-    // Apply the wizard step and map/campaign visibility immediately; lobby replies only reconcile it.
+    // Show the chosen setup immediately; lobby replies only reconcile the cards.
     void applyModeVisibility(bool campaign);
 
     net::LobbyClient* m_client;
@@ -72,8 +74,6 @@ private:
     QLabel* m_versions;
     QPushButton* m_modeMap;       // the two solo choices: large checkable cards
     QPushButton* m_modeCampaign;
-    QPushButton* m_nextMode;
-    QPushButton* m_backMode;
     QComboBox* m_scenario;
     QComboBox* m_campaignChoice;
     QLabel* m_scenarioInfo;
@@ -81,9 +81,11 @@ private:
     QPushButton* m_start;
     QPushButton* m_load;
     int m_listSavesSeq = 0;
+    int m_saveInfoSeq = 0;
     int m_restartSeq = 0;
-    bool m_choosingMode = true;   // solo setup starts on the Map/Campaign cards
-    bool m_pendingCampaign = false;
+    bool m_hasPlayableSave = false;
+    bool m_campaignMode = false;  // which setup the cards currently show
+    QPointer<CampaignPickerDialog> m_picker;
     QLabel* m_status;
 };
 

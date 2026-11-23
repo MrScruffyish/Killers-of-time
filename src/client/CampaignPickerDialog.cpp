@@ -1,12 +1,17 @@
 #include "client/CampaignPickerDialog.h"
 
+#include <QAbstractItemView>
 #include <QComboBox>
+#include <QFrame>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
-#include <QListWidgetItem>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QSplitter>
+#include <QTableWidget>
+#include <QTableWidgetItem>
 #include <QVBoxLayout>
 #include <algorithm>
 
@@ -14,12 +19,21 @@
 
 namespace kot::client {
 
-CampaignPickerDialog::CampaignPickerDialog(const QJsonArray& campaigns, const QString& currentId, QWidget* parent)
+bool CampaignPickerDialog::hasPlayableSave(const QJsonArray& games) {
+    for (const QJsonValue& value : games) {
+        const QJsonObject game = value.toObject();
+        if (!game["name"].toString().isEmpty() && game["status"].toString() != QLatin1String("incompatible")) return true;
+    }
+    return false;
+}
+
+CampaignPickerDialog::CampaignPickerDialog(const QJsonArray& campaigns, const QString& currentId, bool hasPlayableSave,
+                                           QWidget* parent)
     : QDialog(parent), m_chosen(currentId) {
     setObjectName(QStringLiteral("campaignPickerDialog"));
     rememberGeometry(this, QStringLiteral("campaignPickerDialog"));
     setWindowTitle(tr("Choose a campaign"));
-    resize(900, 560);
+    resize(1040, 600);
 
     for (const QJsonValue& value : campaigns) {
         Entry entry;
@@ -54,13 +68,35 @@ CampaignPickerDialog::CampaignPickerDialog(const QJsonArray& campaigns, const QS
     m_sort->addItem(tr("Smallest map"), 3);
     top->addWidget(m_sort);
 
-    m_list = new QListWidget(this);
-    m_list->setObjectName(QStringLiteral("campaignList"));
-    m_list->setAlternatingRowColors(true);
-    m_details = new QLabel(this);
+    m_table = new QTableWidget(this);
+    m_table->setObjectName(QStringLiteral("campaignList"));
+    m_table->setColumnCount(4);
+    m_table->setHorizontalHeaderLabels({tr("Campaign"), tr("Chapters"), tr("Average map"), tr("Progress")});
+    m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    for (int column = 1; column < m_table->columnCount(); ++column)
+        m_table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    m_table->verticalHeader()->setVisible(false);
+    m_table->setShowGrid(false);
+    m_table->setAlternatingRowColors(true);
+    m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_table->setSelectionMode(QAbstractItemView::SingleSelection);
+
+    auto* detailsScroll = new QScrollArea(this);
+    detailsScroll->setWidgetResizable(true);
+    detailsScroll->setFrameShape(QFrame::NoFrame);
+    m_details = new QLabel(detailsScroll);
     m_details->setObjectName(QStringLiteral("campaignDetails"));
     m_details->setWordWrap(true);
-    m_details->setMinimumHeight(90);
+    m_details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    m_details->setMargin(6);
+    detailsScroll->setWidget(m_details);
+
+    auto* split = new QSplitter(Qt::Horizontal, this);
+    split->addWidget(m_table);
+    split->addWidget(detailsScroll);
+    split->setStretchFactor(0, 3);
+    split->setStretchFactor(1, 2);
 
     auto* buttons = new QHBoxLayout();
     m_back = new QPushButton(tr("Back"), this);
@@ -78,14 +114,15 @@ CampaignPickerDialog::CampaignPickerDialog(const QJsonArray& campaigns, const QS
 
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(top);
-    layout->addWidget(m_list, 1);
-    layout->addWidget(m_details);
+    layout->addWidget(split, 1);
     layout->addLayout(buttons);
 
     connect(m_filter, &QLineEdit::textChanged, this, &CampaignPickerDialog::rebuildList);
     connect(m_sort, &QComboBox::currentIndexChanged, this, &CampaignPickerDialog::rebuildList);
-    connect(m_list, &QListWidget::currentItemChanged, this, &CampaignPickerDialog::selectionChanged);
-    connect(m_list, &QListWidget::itemDoubleClicked, this, [this]() { m_start->click(); });
+    connect(m_table, &QTableWidget::currentItemChanged, this, &CampaignPickerDialog::selectionChanged);
+    connect(m_table, &QTableWidget::cellDoubleClicked, this, [this]() {
+        if (m_start->isEnabled()) m_start->click();
+    });
     connect(m_back, &QPushButton::clicked, this, &QDialog::reject);
     connect(m_start, &QPushButton::clicked, this, [this]() {
         if (m_chosen.isEmpty()) return;
@@ -98,7 +135,14 @@ CampaignPickerDialog::CampaignPickerDialog(const QJsonArray& campaigns, const QS
         accept();
     });
 
+    setHasPlayableSave(hasPlayableSave);
     rebuildList();
+}
+
+void CampaignPickerDialog::setHasPlayableSave(bool on) {
+    m_hasPlayableSave = on;
+    m_continue->setVisible(on);
+    selectionChanged();
 }
 
 void CampaignPickerDialog::rebuildList() {
@@ -135,38 +179,43 @@ void CampaignPickerDialog::rebuildList() {
         }
     });
 
-    m_list->clear();
-    for (int i : rows) {
-        const Entry& entry = m_entries[i];
+    m_table->setRowCount(rows.size());
+    for (int row = 0; row < rows.size(); ++row) {
+        const Entry& entry = m_entries[rows[row]];
         const QString size = entry.mapArea > 0
-                                 ? tr("avg map %1x%2").arg(entry.data["averageWidth"].toInt()).arg(entry.data["averageHeight"].toInt())
-                                 : tr("map size unknown");
-        auto* item = new QListWidgetItem(tr("%1\n%2 chapters | %3\n%4")
-                                             .arg(entry.name)
-                                             .arg(entry.chapters)
-                                             .arg(size, entry.description));
-        item->setData(Qt::UserRole, entry.id);
-        item->setToolTip(entry.description);
-        m_list->addItem(item);
+                                 ? tr("%1x%2").arg(entry.data["averageWidth"].toInt()).arg(entry.data["averageHeight"].toInt())
+                                 : tr("unknown");
+        const int next = entry.data["next"].toInt();
+        const QString progress = entry.id == QLatin1String("__random__") ? tr("Generate new")
+                                 : next > 0 ? tr("Chapter %1 of %2").arg(next + 1).arg(entry.chapters)
+                                            : tr("Not started");
+        const QStringList cells = {entry.name, entry.chapters > 0 ? QString::number(entry.chapters) : QStringLiteral("-"),
+                                   size, progress};
+        for (int column = 0; column < cells.size(); ++column) {
+            auto* item = new QTableWidgetItem(cells[column]);
+            item->setData(Qt::UserRole, entry.id);
+            m_table->setItem(row, column, item);
+        }
     }
-    if (m_list->count() > 0) {
+    if (m_table->rowCount() > 0) {
         int selected = 0;
-        for (int row = 0; row < m_list->count(); ++row)
-            if (m_list->item(row)->data(Qt::UserRole).toString() == m_chosen) {
+        for (int row = 0; row < m_table->rowCount(); ++row)
+            if (m_table->item(row, 0)->data(Qt::UserRole).toString() == m_chosen) {
                 selected = row;
                 break;
             }
-        m_list->setCurrentRow(selected);
+        m_table->selectRow(selected);
     } else {
         selectionChanged();
     }
 }
 
 void CampaignPickerDialog::selectionChanged() {
-    QListWidgetItem* item = m_list->currentItem();
-    m_chosen = item ? item->data(Qt::UserRole).toString() : QString();
+    QTableWidgetItem* cell = m_table->item(m_table->currentRow(), 0);
+    m_chosen = cell ? cell->data(Qt::UserRole).toString() : QString();
     m_start->setEnabled(!m_chosen.isEmpty());
-    m_continue->setEnabled(!m_chosen.isEmpty() && m_chosen != QLatin1String("__random__"));
+    m_continue->setVisible(m_hasPlayableSave);
+    m_continue->setEnabled(m_hasPlayableSave && !m_chosen.isEmpty() && m_chosen != QLatin1String("__random__"));
     if (m_chosen.isEmpty()) {
         m_details->clear();
         return;
@@ -179,7 +228,7 @@ void CampaignPickerDialog::selectionChanged() {
         }
     if (!selected) return;
     if (selected->id == QLatin1String("__random__")) {
-        m_details->setText(tr("<b>%1</b><br>%2").arg(selected->name.toHtmlEscaped(), selected->description.toHtmlEscaped()));
+        m_details->setText(tr("<h3>%1</h3><p>%2</p>").arg(selected->name.toHtmlEscaped(), selected->description.toHtmlEscaped()));
         return;
     }
     const int next = selected->data["next"].toInt();
@@ -191,7 +240,7 @@ void CampaignPickerDialog::selectionChanged() {
     const QString size = selected->mapArea > 0
                              ? tr("%1x%2").arg(selected->data["averageWidth"].toInt()).arg(selected->data["averageHeight"].toInt())
                              : tr("unknown");
-    m_details->setText(tr("<b>%1</b><br>%2<br><br>Chapters: %3 | Average map: %4<br>Chapter names: %5<br>%6")
+    m_details->setText(tr("<h3>%1</h3><p>%2</p><p><b>Chapters (%3):</b> %4</p><p><b>Average map:</b> %5</p><p>%6</p>")
                            .arg(selected->name.toHtmlEscaped(), selected->description.toHtmlEscaped())
                            .arg(selected->chapters)
                            .arg(size, selected->chapterNames.join(QStringLiteral(", ")).toHtmlEscaped(), progress));
