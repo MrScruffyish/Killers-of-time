@@ -300,21 +300,23 @@ private slots:
 
     void joinOfferOnTheTargetStillTakesTheMineAndArtifact() {
         const HeroId h = makeHero(p1, {0, 0});
-        const MineId mine = gs.addMine(R("gold"), 300, {1, 0});
+        armyOf(h).addUnits(U("militia"), 20, 6);
+        const MineId mine = gs.addMine(R("gold"), 300, {3, 0});
         MapObject o;
         o.kind = MapObject::Kind::Artifact;
-        o.pos = {1, 0};
+        o.pos = {3, 0};
         o.artifact = A("iron_sword");
         const MapObjectId artifact = gs.addMapObject(o);
-        // Much weaker monsters next to the target offer to join; the hero still
-        // steps onto the mine/artifact tile while he waits for the answer.
-        const ArmyId monsters = gs.addArmy(PlayerId(), {2, 0});
+        // Much weaker monsters just past the target offer to join; the hero still
+        // steps onto the mine/artifact tile while he waits for the answer. They must
+        // be outside his starting zone of control (radius 2), or he never meets them.
+        const ArmyId monsters = gs.addArmy(PlayerId(), {4, 0});
         gs.army(monsters)->addUnits(U("militia"), 1, 6);
 
-        const MoveResult r = moveHero(gs, reg, h, {1, 0}, MoveMode::Foot, false, true);
+        const MoveResult r = moveHero(gs, reg, h, {3, 0}, MoveMode::Foot, false, true);
         QVERIFY2(r.ok, qPrintable(r.error));
         QVERIFY(r.joinOffer.isValid());
-        QCOMPARE(armyOf(h).pos, (Pos{1, 0}));
+        QCOMPARE(armyOf(h).pos, (Pos{3, 0}));
         QVERIFY(r.arrived);
         QCOMPARE(r.capturedMine, mine);
         QCOMPARE(gs.mine(mine)->owner, p1);
