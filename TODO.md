@@ -29,12 +29,6 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
-79. Battle animations got out of sync: a stack was taken off the board and only then showed the
-    arrow (or other hit effect) striking it. Keep the impact and the removal in one ordered
-    sequence so the hit lands while the stack is still visible.
-79.1 **MANUAL**: run `make test`; the client test covers the hit playing before the stack is
-    removed. Then shoot a stack dead in a battle and check the arrow lands while it is still drawn,
-    with the loss and fade appearing afterwards.
 80. Winning the final battle swallowed the hero's level-up: the game ended before the upgrade could
     be picked. Let the last level-up be chosen (or applied) before the victory screen so the carried
     hero reaches the next chapter at the right level.
@@ -161,3 +155,6 @@ file or link later).
 78. Winning a campaign chapter only said to choose the campaign in the lobby again. Put a
     "Continue to chapter N" button on the victory screen: the host starts the next chapter for
     everyone straight away, with no trip through the lobby.
+79. Battle animations got out of sync: a stack was taken off the board and only then showed the
+    arrow (or other hit effect) striking it. Keep the impact and the removal in one ordered
+    sequence so the hit lands while the stack is still visible.
