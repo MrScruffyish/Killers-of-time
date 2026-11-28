@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLayout>
+#include <QLineF>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
@@ -1643,6 +1644,144 @@ private slots:
         QVERIFY(view.isAnimating());
         QTest::qWait(1500);  // an attack is 0.4 s; the field settles when the queue empties
         QVERIFY(!view.isAnimating());
+    }
+
+    // Other replies (an empty batch, a round marker, the next action) arrive while
+    // a blow is playing. They must queue up, not put the current lunge back to 0.
+    void battleEventsNeverRestartTheBlowAlreadyPlaying() {
+        ViewBattle vb;
+        vb.present = true;
+        vb.width = 15;
+        vb.height = 11;
+        vb.round = 1;
+        vb.yourSide = 0;
+        ViewBattleUnit mine;
+        mine.id = 1;
+        mine.side = 0;
+        mine.unit = reg.unitId("pikeman");
+        mine.count = 10;
+        mine.hex = {1, 5};
+        ViewBattleUnit foe;
+        foe.id = 2;
+        foe.side = 1;
+        foe.unit = reg.unitId("treant");
+        foe.count = 4;
+        foe.hex = {14, 5};
+        vb.units = {mine, foe};
+        vb.active = mine.id;
+
+        BattleView view(&reg);
+        view.resize(1000, 620);
+        view.setBattle(vb, QColor("#d62728"), QColor("#6e5a86"));
+        view.show();
+        QApplication::processEvents();
+
+        const QJsonArray attack{{QJsonObject{{"type", QStringLiteral("attack")}, {"unit", mine.id},
+                                             {"target", foe.id}, {"x", foe.hex.x}, {"y", foe.hex.y}}}};
+        view.playEvents(attack);
+        QVERIFY(view.isAnimating());
+        QTest::qWait(120);
+        const double age = view.currentEffectAge();
+        QVERIFY2(age > 0.05, qPrintable(QStringLiteral("effect age %1").arg(age)));
+
+        view.playEvents(QJsonArray{});
+        QVERIFY(view.currentEffectAge() >= age);
+        view.playEvents(QJsonArray{{QJsonObject{{"type", QStringLiteral("round")}}}});
+        QVERIFY(view.currentEffectAge() >= age);
+        view.playEvents(attack);
+        QVERIFY(view.currentEffectAge() >= age);  // the new blow waits its turn
+        QTest::qWait(100);
+        QVERIFY(view.currentEffectAge() > age);
+        QTRY_VERIFY_WITH_TIMEOUT(!view.isAnimating(), 1500);
+    }
+
+    // After a move into melee the stack is still drawn at its old hex while the
+    // blow plays. The lunge must stay local instead of crossing the whole field.
+    void aLungeNeverStretchesAcrossTheField() {
+        ViewBattle vb;
+        vb.present = true;
+        vb.width = 15;
+        vb.height = 11;
+        vb.round = 1;
+        vb.yourSide = 0;
+        ViewBattleUnit mine;
+        mine.id = 1;
+        mine.side = 0;
+        mine.unit = reg.unitId("pikeman");
+        mine.count = 10;
+        mine.hex = {1, 5};
+        ViewBattleUnit foe;
+        foe.id = 2;
+        foe.side = 1;
+        foe.unit = reg.unitId("treant");
+        foe.count = 4;
+        foe.hex = {14, 5};
+        vb.units = {mine, foe};
+        vb.active = mine.id;
+
+        BattleView view(&reg);
+        view.resize(1000, 620);
+        view.setBattle(vb, QColor("#d62728"), QColor("#6e5a86"));
+        view.show();
+        QApplication::processEvents();
+
+        view.playEvents(QJsonArray{{QJsonObject{{"type", QStringLiteral("attack")}, {"unit", mine.id},
+                                                 {"target", foe.id}, {"x", foe.hex.x}, {"y", foe.hex.y}}}});
+        QTest::qWait(200);  // a 0.4 s blow peaks halfway through
+        const QPointF at = view.drawnUnitCentre(mine.id);
+        const QPointF base = view.hexCentre(mine.hex);
+        const double reach = QLineF(at, base).length();
+        const double gap = QLineF(view.hexCentre(foe.hex), base).length();
+        QVERIFY(reach > 0.0);
+        QVERIFY2(reach < gap / 5, qPrintable(QStringLiteral("lunge %1 px of a %2 px gap").arg(reach).arg(gap)));
+        QTRY_VERIFY_WITH_TIMEOUT(!view.isAnimating(), 1000);
+    }
+
+    // Auto-play's pause is shorter than some effects: it must not fire the next
+    // command mid-swing, whose reply would restart the animation again.
+    void autoPlayWaitsForTheAnimationToSettle() {
+        ViewBattle vb;
+        vb.present = true;
+        vb.width = 15;
+        vb.height = 11;
+        vb.round = 1;
+        vb.yourSide = 0;
+        ViewBattleUnit mine;
+        mine.id = 1;
+        mine.side = 0;
+        mine.unit = reg.unitId("pikeman");
+        mine.count = 10;
+        mine.hex = {1, 5};
+        ViewBattleUnit foe;
+        foe.id = 2;
+        foe.side = 1;
+        foe.unit = reg.unitId("treant");
+        foe.count = 4;
+        foe.hex = {14, 5};
+        vb.units = {mine, foe};
+        vb.active = mine.id;
+
+        BattleView view(&reg);
+        QSignalSpy requested(&view, &BattleView::actionRequested);
+        view.resize(1000, 620);
+        view.setBattle(vb, QColor("#d62728"), QColor("#6e5a86"));
+        view.show();
+        QApplication::processEvents();
+
+        // Two attacks take 0.8 s, longer than auto-play's 0.65 s pause.
+        const QJsonArray attack{{QJsonObject{{"type", QStringLiteral("attack")}, {"unit", mine.id},
+                                             {"target", foe.id}, {"x", foe.hex.x}, {"y", foe.hex.y}}}};
+        view.playEvents(attack);
+        view.playEvents(attack);
+        QVERIFY(view.isAnimating());
+        auto* autoPlay = view.findChild<QPushButton*>("autoPlayButton");
+        QVERIFY(autoPlay);
+        autoPlay->click();
+        QTest::qWait(800);
+        QCOMPARE(requested.count(), 0);
+        QTRY_VERIFY_WITH_TIMEOUT(requested.count() == 1, 2000);
+        QCOMPARE(requested.first().at(0).toJsonObject().value(QStringLiteral("action")).toString(),
+                 QStringLiteral("ai"));
     }
 
     // A killed stack stays standing until the arrow/blow reaches it; only then do

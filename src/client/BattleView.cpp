@@ -132,6 +132,7 @@ public:
             return;
         }
         for (const ViewBattleUnit& u : battle.units) m_fxPos.insert(u.id, centre(u.hex));
+        bool added = false;
         for (const QJsonValue& v : events) {
             const QJsonObject e = v.toObject();
             Fx f;
@@ -144,13 +145,26 @@ public:
             if (f.type == "tower") f.from = centre(core::Pos{e["fromX"].toInt(), e["fromY"].toInt()});
             f.duration = f.type == "shoot" || f.type == "tower" ? 0.45 : f.type == "wall_hit" ? 0.7 : f.type == "engine" ? 0.5 : f.type == "attack" || f.type == "retaliate" ? 0.4
                        : f.type == "cast" ? 0.6 : f.type == "morale" || f.type == "falter" ? 0.7 : f.type == "move" ? 0.05 : 0;
-            if (f.duration > 0) m_fx.append(f);
+            if (f.duration > 0) {
+                m_fx.append(f);  // age starts at 0: it waits its turn behind the current effect
+                added = true;
+            }
         }
-        if (!m_fx.isEmpty()) {
-            m_fx.first().age = 0;
+        // Lots of replies carry no visible effect (an empty batch, or just a
+        // "round" marker). Resetting the head here made a single blow lunge at
+        // its target again and again. New effects are already at age 0 and play
+        // in order; only a stopped timer needs starting.
+        if (added) {
             m_clock.restart();
             m_anim.start();
         }
+    }
+    // For tests: how far the effect now playing has run, in seconds (-1: none).
+    double currentEffectAge() const { return m_fx.isEmpty() ? -1.0 : m_fx.first().age; }
+    // For tests: where a stack is drawn right now (its lunge included).
+    QPointF drawnCentre(int unitId) const {
+        const ViewBattleUnit* u = battle.unit(unitId);
+        return u ? drawnAt(*u) : QPointF();
     }
     // Around a hex, with room for a figure standing on it (about two hexes tall).
     QRect hexBox(core::Pos h) const { return pointBox(centre(h)); }
@@ -192,7 +206,13 @@ public:
             const Fx& f = m_fx.first();
             if ((f.type == "attack" || f.type == "retaliate") && f.unit == u.id && m_fxPos.contains(f.target)) {
                 const QPointF from = centre(u.hex), to = fxPos(f.target);
-                return from + (to - from) * (0.35 * std::sin(M_PI * std::clamp(f.age / f.duration, 0.0, 1.0)));
+                const QPointF delta = to - from;
+                const double len = std::hypot(delta.x(), delta.y());
+                // After a move into melee the stack is still drawn at its old hex
+                // until the queue drains. Cap the lunge so it cannot stretch
+                // several hexes across the field at a target it has left behind.
+                const double part = len > 0.0 ? std::min(0.35, radius() / len) : 0.0;
+                return from + delta * (part * std::sin(M_PI * std::clamp(f.age / f.duration, 0.0, 1.0)));
             }
         }
         const QPointF to = centre(u.hex);
@@ -1171,6 +1191,14 @@ bool BattleView::isAnimating() const {
     return m_field->isAnimating();
 }
 
+double BattleView::currentEffectAge() const {
+    return m_field->currentEffectAge();
+}
+
+QPointF BattleView::drawnUnitCentre(int unitId) const {
+    return m_field->drawnCentre(unitId);
+}
+
 bool BattleView::showsUnit(int unitId) const {
     return m_field->showsUnit(unitId);
 }
@@ -1247,7 +1275,14 @@ void BattleView::autoStep() {
     m_autoPending = true;
     QTimer::singleShot(650, this, [this]() {
         m_autoPending = false;
-        if (m_autoPlay->isChecked() && m_battle.myMove()) emit actionRequested({{"action", "ai"}});
+        if (!m_autoPlay->isChecked() || !m_battle.myMove()) return;
+        if (isAnimating()) {
+            // The last blow and its losses are still on screen. Wait for them:
+            // sending the next command now made the client restart the lunge.
+            autoStep();
+            return;
+        }
+        emit actionRequested({{"action", "ai"}});
     });
 }
 

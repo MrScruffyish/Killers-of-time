@@ -526,8 +526,10 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
         if (p.type == net::msg::answerChest && info["took"].toString() == "experience") sound::play(Effect::Bell);
         // Play the final blow too. Skipping the events when the battle ended was
         // exactly why the last attack was never seen (only the result popped up).
-        if (p.type == net::msg::battleAction || p.type == net::msg::moveHero || p.type == net::msg::answerJoin)
-            m_battleView->playEvents(info["events"].toArray());
+        if (p.type == net::msg::battleAction || p.type == net::msg::moveHero || p.type == net::msg::answerJoin) {
+            const QJsonArray events = info["events"].toArray();
+            if (!events.isEmpty()) m_battleView->playEvents(events);
+        }
         if (p.type == net::msg::endTurn) sound::play(Effect::Click);  // the note came at once, on the click
         else if (p.type == net::msg::castSpell) sound::play(Effect::Spell);
         else if (p.type == net::msg::buyAllUnits || p.type == net::msg::recruit || p.type == net::msg::build ||

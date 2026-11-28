@@ -31,6 +31,10 @@ public:
     void playEvents(const QJsonArray& events);
     // True while the field is still showing the last attacks and losses.
     bool isAnimating() const;
+    // For tests: how far the effect now playing has run, in seconds (-1: none).
+    double currentEffectAge() const;
+    // For tests: where a stack is drawn right now (its lunge included).
+    QPointF drawnUnitCentre(int unitId) const;
     // For tests: whether the field still draws the given stack (it can be one
     // action behind the view while the hit is animating).
     bool showsUnit(int unitId) const;

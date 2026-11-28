@@ -29,6 +29,18 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+89. In the last battle a single attack looked wrong: the attacker and its target kept
+    lunging toward each other and back, several hexes apart. Replies that arrive mid-swing
+    (an empty batch, a round marker, the next action) restarted the effect, auto-play sent
+    its next command before the last blow finished, and a stack that had just moved into
+    melee lunged from its old hex across the field. Cap the lunge, keep effects in order,
+    and let auto-play wait for the animation.
+
+89.1 **MANUAL**: run `make test`; client tests cover extra event batches not restarting a
+    blow, a bounded lunge and auto-play waiting for the animation. Then watch a battle on
+    screen, including the final blow with auto-play on, and confirm each attack lunges once
+    over a short distance.
+
 88. The embedded campaign browser stretched the Campaign column to fill the table, leaving the
     description panel cramped. Size every column to its text plus a small margin, cap the table's
     width to those columns, and give the details panel the rest of the space.
