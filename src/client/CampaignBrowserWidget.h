@@ -42,6 +42,7 @@ private slots:
     void selectionChanged();
 
 private:
+    void fitColumns();
     struct Entry {
         QJsonObject data;
         QString id;

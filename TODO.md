@@ -29,6 +29,14 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+88. The embedded campaign browser stretched the Campaign column to fill the table, leaving the
+    description panel cramped. Size every column to its text plus a small margin, cap the table's
+    width to those columns, and give the details panel the rest of the space.
+
+88.1 **MANUAL**: run `make test`; client tests cover content-width campaign columns and a bounded
+    table width. Then check on screen that the campaign name column no longer eats the window and
+    the full description is easy to read.
+
 
 ## TBD
 

@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFrame>
+#include <QHeaderView>
 #include <QGroupBox>
 #include <QPixmap>
 #include <QShortcut>
@@ -388,6 +389,9 @@ private slots:
         QVERIFY(table && filter && sort && details);
         QCOMPARE(table->columnCount(), 4);
         QCOMPARE(table->rowCount(), 3);  // both campaigns and the random generator
+        QCOMPARE(table->horizontalHeader()->sectionResizeMode(0), QHeaderView::Interactive);
+        QVERIFY2(table->columnWidth(0) < 400, qPrintable(QString::number(table->columnWidth(0))));
+        QVERIFY2(table->maximumWidth() < 700, qPrintable(QString::number(table->maximumWidth())));
         QCOMPARE(browser.chosenCampaign(), QStringLiteral("alpha"));
         QVERIFY(details->text().contains(QStringLiteral("Study old books")));  // long text lives in its own panel
         QVERIFY(details->text().contains(QStringLiteral("Saved progress starts at chapter 2")));
@@ -402,6 +406,7 @@ private slots:
         QCOMPARE(table->item(0, 0)->data(Qt::UserRole).toString(), QStringLiteral("huge"));
         sort->setCurrentIndex(0);
         QCOMPARE(table->item(0, 0)->data(Qt::UserRole).toString(), QStringLiteral("alpha"));
+        QVERIFY2(table->columnWidth(0) < 400, qPrintable(QString::number(table->columnWidth(0))));
 
         choose(browser, QStringLiteral("huge"));
         auto* more = browser.findChild<QPushButton*>(QStringLiteral("campaignContinueButton"));

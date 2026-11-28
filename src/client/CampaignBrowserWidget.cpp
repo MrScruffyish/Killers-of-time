@@ -49,9 +49,10 @@ CampaignBrowserWidget::CampaignBrowserWidget(const QJsonArray& campaigns, const 
     m_table->setObjectName(QStringLiteral("campaignList"));
     m_table->setColumnCount(4);
     m_table->setHorizontalHeaderLabels({tr("Campaign"), tr("Chapters"), tr("Average map"), tr("Progress")});
-    m_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    for (int column = 1; column < m_table->columnCount(); ++column)
-        m_table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    // No stretching: the table is only as wide as its text, so the details panel gets
+    // the rest of the window. fitColumns() adds a small readability margin.
+    for (int column = 0; column < m_table->columnCount(); ++column)
+        m_table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::Interactive);
     m_table->verticalHeader()->setVisible(false);
     m_table->setShowGrid(false);
     m_table->setAlternatingRowColors(true);
@@ -205,6 +206,7 @@ void CampaignBrowserWidget::rebuildList() {
             m_table->setItem(row, column, item);
         }
     }
+    fitColumns();
     if (m_table->rowCount() > 0) {
         int selected = 0;
         for (int row = 0; row < m_table->rowCount(); ++row)
@@ -216,6 +218,21 @@ void CampaignBrowserWidget::rebuildList() {
     } else {
         selectionChanged();
     }
+}
+
+void CampaignBrowserWidget::fitColumns() {
+    m_table->resizeColumnsToContents();
+    // QTableWidget adds a little padding already; this keeps names from touching the
+    // next column without letting the first column claim half the window.
+    constexpr int kTextMargin = 18;
+    int width = m_table->verticalHeader()->width();
+    for (int column = 0; column < m_table->columnCount(); ++column) {
+        const int columnWidth = m_table->columnWidth(column) + kTextMargin;
+        m_table->setColumnWidth(column, columnWidth);
+        width += columnWidth;
+    }
+    width += 2 * m_table->frameWidth() + 2;
+    m_table->setMaximumWidth(width);
 }
 
 void CampaignBrowserWidget::selectionChanged() {
