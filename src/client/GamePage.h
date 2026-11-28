@@ -39,6 +39,8 @@ public:
     static QStringList ownershipChanges(const GameView& before, const GameView& after);
     // Newly eliminated players since the last view, as one message (empty if none).
     static QString eliminationMessage(const GameView& before, const GameView& after);
+    // For tests: the note shown when a hero move stops before its destination.
+    static QString moveStopNotice(const QJsonObject& info);
     int selectedHero() const { return m_selectedHero; }
     MapView* mapView() const { return m_map; }
     BattleView* battleView() const { return m_battleView; }

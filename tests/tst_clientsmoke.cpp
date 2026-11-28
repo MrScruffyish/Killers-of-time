@@ -2195,6 +2195,33 @@ private slots:
         QVERIFY(GamePage::eliminationMessage(before, several).isEmpty());  // the end screen says it instead
     }
 
+    // A move that stops short must say so on screen, not just in the log: the
+    // hero is one tile before the mine and nothing was captured.
+    void aStoppedMoveGetsAClearOnScreenNote() {
+        QJsonObject spotted;
+        spotted[QStringLiteral("arrived")] = false;
+        spotted[QStringLiteral("spotted")] = true;
+        spotted[QStringLiteral("stepsTaken")] = 1;
+        const QString note = GamePage::moveStopNotice(spotted);
+        QVERIFY(note.contains(QStringLiteral("Enemy spotted after 1")));
+        QVERIFY(note.contains(QStringLiteral("Enter")));  // the route is still there
+
+        QJsonObject shortOfMine;
+        shortOfMine[QStringLiteral("arrived")] = false;
+        shortOfMine[QStringLiteral("stepsTaken")] = 8;
+        QVERIFY(GamePage::moveStopNotice(shortOfMine).contains(QStringLiteral("Out of movement")));
+
+        QJsonObject arrived = shortOfMine;
+        arrived[QStringLiteral("arrived")] = true;
+        QVERIFY(GamePage::moveStopNotice(arrived).isEmpty());
+        QJsonObject battle = shortOfMine;
+        battle[QStringLiteral("battleStarted")] = true;
+        QVERIFY(GamePage::moveStopNotice(battle).isEmpty());
+        QJsonObject offer = shortOfMine;
+        offer[QStringLiteral("joinOffer")] = QJsonObject();
+        QVERIFY(GamePage::moveStopNotice(offer).isEmpty());
+    }
+
     void victoryOffersTheNextChapter() {
         GameView v;
         v.you = 1;

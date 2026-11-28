@@ -29,6 +29,15 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+91. At the start of turn 22 a hero walked onto an enemy-owned mine, but the mine was
+    not taken over. She actually stopped one tile short: an unseen enemy came into sight
+    and the move ended there, so there was no arrival to capture on. Keep that rule,
+    but show a clear on-screen note when a move stops before its destination.
+
+91.1 **MANUAL**: run `make test`; client tests cover the wording of the stop note.
+    On screen, move towards a mine with an unseen enemy nearby and check the note says
+    the move stopped and that Enter continues the kept route.
+
 90. The town build list's upgrade text was too wordy: it repeated the old dwelling's
     attack/defense/HP and always printed the weekly growth, even when an upgrade creates
     units at the same rate. Say only what the upgrade recruits; add "(+N extra/w)" only

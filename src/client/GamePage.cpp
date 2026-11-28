@@ -516,7 +516,15 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
             }
         }
         using sound::Effect;
-        if (p.type == net::msg::moveHero) sound::play(info["battleStarted"].toBool() ? Effect::Drums : Effect::Step);
+        if (p.type == net::msg::moveHero) {
+            sound::play(info["battleStarted"].toBool() ? Effect::Drums : Effect::Step);
+            // The map stops at the last walked tile, not the clicked one. Say so
+            // plainly: otherwise a mine one step further looks like a failed capture.
+            const QString stopped = moveStopNotice(info);
+            if (!stopped.isEmpty())
+                Toast::show(this, art::buttonIcon(QStringLiteral("army")).pixmap(64),
+                            tr("<b style='color:#ffd84a'>Move stopped</b><br>%1").arg(stopped.toHtmlEscaped()));
+        }
         if (p.type == net::msg::moveHero && info.contains("joinOffer")) offerToJoin(info["joinOffer"].toObject());
         if (p.type == net::msg::moveHero && info.contains("chestOffer")) {
             offerChest(info["chestOffer"].toObject());
@@ -1113,6 +1121,16 @@ void GamePage::announceLevelUps(bool firstView) {
         box->show();
         box->raise();
     }
+}
+
+QString GamePage::moveStopNotice(const QJsonObject& info) {
+    if (info["arrived"].toBool() || info["battleStarted"].toBool()) return QString();
+    if (info["spotted"].toBool())
+        return tr("Enemy spotted after %1 step(s). Route kept: Enter continues.")
+            .arg(info["stepsTaken"].toInt());
+    if (info.contains(QStringLiteral("joinOffer")) || info.contains(QStringLiteral("chestOffer"))) return QString();
+    return tr("Out of movement after %1 step(s). Route kept for tomorrow.")
+        .arg(info["stepsTaken"].toInt());
 }
 
 QString GamePage::eliminationMessage(const GameView& before, const GameView& after) {
