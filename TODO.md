@@ -29,6 +29,14 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+90. The town build list's upgrade text was too wordy: it repeated the old dwelling's
+    attack/defense/HP and always printed the weekly growth, even when an upgrade creates
+    units at the same rate. Say only what the upgrade recruits; add "(+N extra/w)" only
+    when the rate actually changes.
+
+90.1 **MANUAL**: run `make test`; client tests cover the shorter upgrade text and the
+    changed-rate suffix. Then check the town build list on screen.
+
 89. In the last battle a single attack looked wrong: the attacker and its target kept
     lunging toward each other and back, several hexes apart. Replies that arrive mid-swing
     (an empty batch, a round marker, the next action) restarted the effect, auto-play sent

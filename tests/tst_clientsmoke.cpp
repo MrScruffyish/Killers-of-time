@@ -844,6 +844,44 @@ private slots:
         dialog.hide();
     }
 
+    // Upgrade rows say what the new dwelling recruits; growth is mentioned only
+    // when the upgrade changes it, and then just by the extra units per week.
+    void theBuildListOnlyMentionsChangedGrowth() {
+        GameView v;
+        v.you = v.currentPlayer = 1;
+        v.players = {ViewPlayer{1, "Ann", 1, "#d62728", core::RC("sylvan"), false, false}};
+        ViewTown town;
+        town.id = 7;
+        town.name = "Grove";
+        town.race = core::RC("sylvan");
+        town.owner = 1;
+        town.own = town.mine = true;
+        town.pos = {5, 5};
+        town.buildings = {core::B("village_hall"), core::B("barracks"), core::B("treant_grove")};
+        town.buildOptions = {{core::B("pike_barracks"), QString()},
+                             {core::B("ancient_grove"), QString()},
+                             {core::B("marketplace"), QString()}};
+        v.towns = {town};
+        TownDialog dialog(&reg);
+        dialog.showTown(v, town.id);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QTableWidget*>("buildingTable") != nullptr, 2000);
+        auto* table = dialog.findChild<QTableWidget*>("buildingTable");
+        const auto textOf = [table](const QString& building) {
+            for (int row = 0; row < table->rowCount(); ++row)
+                if (table->item(row, 0)->text() == building)
+                    return QStringLiteral("%1 | %2").arg(table->item(row, 4)->text(),
+                                                         table->item(row, 4)->toolTip());
+            return QString();
+        };
+        const QString same = textOf(QStringLiteral("Pikeman Barracks"));
+        QVERIFY2(same.contains(QStringLiteral("Recruit Pikeman")), qPrintable(same));
+        QVERIFY2(!same.contains(QStringLiteral("extra/w")), qPrintable(same));
+        QVERIFY2(!same.contains(QStringLiteral("attack ")), qPrintable(same));
+        const QString more = textOf(QStringLiteral("Ancient Grove"));
+        QVERIFY2(more.contains(QStringLiteral("Recruit Ancient Treant (+1 extra/w)")), qPrintable(more));
+        dialog.hide();
+    }
+
     // "All towns" builds that one building in the towns that can take it now.
     void theAllTownsButtonSkipsTownsThatHaveItOrCannotBuild() {
         GameView v;

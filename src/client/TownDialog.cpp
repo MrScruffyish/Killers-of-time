@@ -107,13 +107,28 @@ QString TownDialog::effectsText(const core::BuildingDef& b, bool brief) const {
         case T::Dwelling: {
             const core::UnitDef* u = m_content->unit(e.unit);
             const QString unit = u ? u->name : QString();
+            const core::BuildingDef* old = !b.upgradeOf.isValid() ? nullptr : m_content->building(b.upgradeOf);
+            const core::UnitDef* oldUnit = nullptr;
+            if (old)
+                for (const core::BuildingEffect& prev : old->effects)
+                    if (prev.type == T::Dwelling) {
+                        oldUnit = m_content->unit(prev.unit);
+                        break;
+                    }
+            // An upgrade is about the new unit. Only mention growth when it
+            // changes, and then only by how much.
+            QString rate;
+            if (u && oldUnit && u->weeklyGrowth != oldUnit->weeklyGrowth) {
+                const int extra = u->weeklyGrowth - oldUnit->weeklyGrowth;
+                rate = tr(" (%1%2 extra/w)").arg(extra > 0 ? QStringLiteral("+") : QString()).arg(extra);
+            } else if (u && !old) {
+                rate = tr(" +%1/w").arg(u->weeklyGrowth);
+            }
             if (brief) {
-                parts << (u ? tr("%1 +%2/wk").arg(unit).arg(u->weeklyGrowth) : unit);
+                parts << unit + rate;
                 break;
             }
-            const QString stats = u ? tr(" (attack %1, defense %2, %3 HP, +%4/week)").arg(u->attack).arg(u->defense).arg(u->maxHp).arg(u->weeklyGrowth) : QString();
-            const core::BuildingDef* old = !b.upgradeOf.isValid() ? nullptr : m_content->building(b.upgradeOf);
-            parts << (old ? tr("Upgrades the %1: recruit %2%3").arg(old->name, unit, stats) : tr("Recruit %1%2").arg(unit, stats));
+            parts << tr("Recruit %1").arg(unit) + rate;
             break;
         }
         case T::Income: parts << (brief ? tr("+%1 %2/day") : tr("+%1 %2 every day")).arg(e.amount).arg(m_content->resource(e.resource).key); break;
