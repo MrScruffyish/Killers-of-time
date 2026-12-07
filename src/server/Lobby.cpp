@@ -334,9 +334,9 @@ LobbyResult Lobby::setSettings(int actorId, const QJsonObject& patch) {
                 return LobbyResult::failure("invalid_value", "defeat: week, town or all");
             s.defeat = v.toString();
         } else if (key == "difficulty") {
-            static const QStringList levels = {"easy", "normal", "hard", "expert"};
+            static const QStringList levels = {"novice", "easy", "normal", "hard", "expert", "legendary"};
             if (!v.isString() || !levels.contains(v.toString()))
-                return LobbyResult::failure("invalid_value", "difficulty: must be easy, normal, hard or expert");
+                return LobbyResult::failure("invalid_value", "difficulty: must be novice, easy, normal, hard, expert or legendary");
             s.difficulty = v.toString();
         } else if (key == "neutralTownPercent" || key == "mapDwellingPercent" ||
                    key == "minePercent" || key == "wanderingMonsterPercent") {

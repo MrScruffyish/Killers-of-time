@@ -117,6 +117,33 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     modeLayout->addWidget(m_modeCampaign);
     outer->addWidget(m_modeHolder);
     m_modeMap->setChecked(true);
+
+    // Difficulty applies to maps and campaigns alike, so it lives above the two
+    // setup pages instead of inside the map-only rules.
+    m_difficultyRow = new QWidget(this);
+    m_difficultyRow->setObjectName(QStringLiteral("difficultyRow"));
+    auto* difficultyLayout = new QHBoxLayout(m_difficultyRow);
+    difficultyLayout->setContentsMargins(0, 0, 0, 0);
+    auto* difficultyLabel = new QLabel(tr("Difficulty"), m_difficultyRow);
+    difficultyLayout->addWidget(difficultyLabel);
+    m_difficulty = new QComboBox(m_difficultyRow);
+    m_difficulty->setObjectName(QStringLiteral("difficulty"));
+    for (const auto& [id, name, tip] : {std::tuple{"novice", tr("Novice"), tr("Plenty of starting resources, weak monsters, AI players get much less")},
+                                        std::tuple{"easy", tr("Easy"), tr("More starting resources, weaker monsters, AI players get less")},
+                                        std::tuple{"normal", tr("Normal"), tr("The standard game")},
+                                        std::tuple{"hard", tr("Hard"), tr("Fewer starting resources, stronger monsters, AI players get more")},
+                                        std::tuple{"expert", tr("Expert"), tr("Much harder in every way")},
+                                        std::tuple{"legendary", tr("Legendary"), tr("Very few starting resources, strong monsters, much stronger AI players")}}) {
+        m_difficulty->addItem(name, QString::fromLatin1(id));
+        m_difficulty->setItemData(m_difficulty->count() - 1, tip, Qt::ToolTipRole);
+    }
+    difficultyLayout->addWidget(m_difficulty);
+    difficultyLayout->addStretch(1);
+    m_difficultyRow->setStyleSheet(QStringLiteral(
+        "QLabel { font-size: 11pt; font-weight: 600; }"
+        "QComboBox { font-size: 11pt; padding: 4px 8px; min-height: 30px; }"));
+    outer->addWidget(m_difficultyRow);
+
     // The cards are tabs into the same setup window: clicking one switches pages at
     // once, with no Next step and no second browser dialog.
     connect(m_modeMap, &QPushButton::clicked, this, [this](bool on) {
@@ -163,24 +190,39 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     connect(m_browser, &CampaignBrowserWidget::actionChosen, this,
             [this](CampaignBrowserWidget::Action action, const QString& id) {
         if (id.isEmpty()) return;
+        if (m_campaignStartConn) {
+            disconnect(m_campaignStartConn);
+            m_campaignStartConn = {};
+        }
         if (id == QLatin1String("__random__")) {  // the map maker opens over this page
             makeMap(true);
             return;
         }
         m_campaignMode = true;
         applyModeVisibility(true);
-        if (action == CampaignBrowserWidget::Action::LoadSave) {
-            requestLoad();
+        m_status->setStyleSheet(QString());
+        if (action == CampaignBrowserWidget::Action::Continue) {
+            m_status->setText(tr("Continuing the saved campaign..."));
+            // setSettings has no commandResult: the lobby broadcast is its confirmation.
+            m_campaignStartConn = connect(m_client, &net::LobbyClient::lobbyChanged, this, [this, id]() {
+                if (m_client->lobby().settings.campaign != id) return;
+                disconnect(m_campaignStartConn);
+                m_campaignStartConn = {};
+                m_status->clear();
+                m_client->startGame();
+            });
+            m_client->setSettings({{"campaign", id}});
             return;
         }
-        m_restartSeq = m_client->restartCampaign(id);
-        m_status->setStyleSheet(QString());
         m_status->setText(tr("Starting the campaign at chapter 1..."));
+        m_campaignStartSeq = m_client->restartCampaign(id);
     });
 
     m_setupRows = new QWidget(m_mapPage);
     auto* setupRows = new QVBoxLayout(m_setupRows);
     setupRows->setContentsMargins(0, 0, 0, 0);
+    m_setupRows->setStyleSheet(QStringLiteral(
+        "QComboBox, QLineEdit, QSpinBox { font-size: 10pt; padding: 2px 5px; }"));
 
     auto* settings = new QHBoxLayout();
     settings->setObjectName(QStringLiteral("setupSettingsRow1"));
@@ -208,18 +250,6 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
     connect(m_mapType, &QComboBox::activated, this, [this](int) {
         m_client->setSettings({{"mapType", m_mapType->currentData().toString()}});
     });
-    settings->addSpacing(20);
-    settings->addWidget(new QLabel(tr("Difficulty"), this));
-    m_difficulty = new QComboBox(this);
-    m_difficulty->setObjectName("difficulty");
-    for (const auto& [id, name, tip] : {std::tuple{"easy", tr("Easy"), tr("More starting resources, weaker monsters, AI players get less")},
-                                        std::tuple{"normal", tr("Normal"), tr("The standard game")},
-                                        std::tuple{"hard", tr("Hard"), tr("Fewer starting resources, stronger monsters, AI players get more")},
-                                        std::tuple{"expert", tr("Expert"), tr("Much harder in every way")}}) {
-        m_difficulty->addItem(name, QString::fromLatin1(id));
-        m_difficulty->setItemData(m_difficulty->count() - 1, tip, Qt::ToolTipRole);
-    }
-    settings->addWidget(m_difficulty);
     // Two short rows fit a smaller window; one long row needed a full-width one.
     auto* settings2 = new QHBoxLayout();
     settings2->setObjectName(QStringLiteral("setupSettingsRow2"));
@@ -352,6 +382,12 @@ LobbyPage::LobbyPage(net::LobbyClient* client, const core::ContentRegistry* cont
         applyModeVisibility(true);
         m_status->clear();
     });
+    connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject&) {
+        if (replyTo == 0 || replyTo != m_campaignStartSeq) return;
+        m_campaignStartSeq = 0;
+        m_status->clear();
+        m_client->startGame();
+    });
     connect(m_client, &net::LobbyClient::commandResult, this, [this](int replyTo, const QJsonObject& info) {
         if (replyTo == 0 || replyTo != m_makeSeq) return;
         m_makeSeq = 0;
@@ -456,7 +492,7 @@ void LobbyPage::applyModeVisibility(bool campaign) {
     m_setupPages->setCurrentWidget(campaign ? static_cast<QWidget*>(m_browser) : static_cast<QWidget*>(m_mapPage));
     m_makeMap->setVisible(!campaign);
     m_load->setVisible(!campaign);
-    m_start->setVisible(true);
+    m_start->setVisible(!campaign);  // campaign buttons in the browser start it instead
     const bool host = m_client->isHost();
     m_browser->setEnabled(host && m_campaignAllowed);
     const bool campaignReady = !campaign || !m_client->lobby().settings.campaign.isEmpty();
@@ -579,7 +615,8 @@ void LobbyPage::rebuild() {
                        static_cast<QWidget*>(m_mapDwellings), static_cast<QWidget*>(m_mines),
                        static_cast<QWidget*>(m_wanderingMonsters)})
         w->setEnabled(host && random && !campaign);
-    for (QWidget* w : {static_cast<QWidget*>(m_difficulty), static_cast<QWidget*>(m_defeat), static_cast<QWidget*>(m_autosaves),
+    m_difficulty->setEnabled(host);  // campaigns use it too
+    for (QWidget* w : {static_cast<QWidget*>(m_defeat), static_cast<QWidget*>(m_autosaves),
                        static_cast<QWidget*>(m_fog), static_cast<QWidget*>(m_hidden)})
         w->setEnabled(host && !campaign);
     m_makeMap->setEnabled(host && !campaign);

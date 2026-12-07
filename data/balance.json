@@ -6,10 +6,12 @@
                "startingResources": { "gold": 10000, "wood": 20, "stone": 20 } },
   "_difficulty": "Overall level (lobby): human starting resources, monster group size, AI income and growth bonus.",
   "difficulty": {
+    "novice": { "humanStartPercent": 200, "monsterPercent": 50,  "aiIncomePercent": -35, "aiGrowthPercent": -20 },
     "easy":   { "humanStartPercent": 150, "monsterPercent": 70,  "aiIncomePercent": -20, "aiGrowthPercent": -10 },
     "normal": { "humanStartPercent": 100, "monsterPercent": 100, "aiIncomePercent": 0,   "aiGrowthPercent": 0 },
     "hard":   { "humanStartPercent": 75,  "monsterPercent": 130, "aiIncomePercent": 20,  "aiGrowthPercent": 10 },
-    "expert": { "humanStartPercent": 50,  "monsterPercent": 160, "aiIncomePercent": 40,  "aiGrowthPercent": 25 }
+    "expert": { "humanStartPercent": 50,  "monsterPercent": 160, "aiIncomePercent": 40,  "aiGrowthPercent": 25 },
+    "legendary": { "humanStartPercent": 35, "monsterPercent": 190, "aiIncomePercent": 60, "aiGrowthPercent": 40 }
   },
   "_aiSlotDifficulty": "Added for one AI player on top of the overall level (lobby slot setting).",
   "aiSlotDifficulty": {

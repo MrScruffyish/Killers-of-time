@@ -47,10 +47,12 @@ private slots:
             QString error;
             return createGame(reg, params, gs, ids, &error);
         };
-        GameState easy, expert;
-        QList<PlayerId> e, x;
+        GameState novice, easy, expert, legendary;
+        QList<PlayerId> n, e, x, l;
+        QVERIFY(make("novice", "normal", &novice, &n));
         QVERIFY(make("easy", "normal", &easy, &e));
         QVERIFY(make("expert", "hard", &expert, &x));
+        QVERIFY(make("legendary", "hard", &legendary, &l));
         const int startGold = reg.balance().economy.startingResources.value(R("gold"));
         QCOMPARE(easy.player(e[0])->resources.value(R("gold")), startGold * 150 / 100);
         QCOMPARE(expert.player(x[0])->resources.value(R("gold")), startGold * 50 / 100);
@@ -63,6 +65,14 @@ private slots:
             return n;
         };
         QVERIFY(monsters(expert) > monsters(easy));
+        QCOMPARE(novice.player(n[0])->resources.value(R("gold")), startGold * 200 / 100);
+        QCOMPARE(novice.player(n[1])->incomePercent, -35);
+        QCOMPARE(novice.difficulty(), QString("novice"));
+        QVERIFY(monsters(easy) > monsters(novice));
+        QCOMPARE(legendary.player(l[0])->resources.value(R("gold")), startGold * 35 / 100);
+        QCOMPARE(legendary.player(l[1])->incomePercent, 60 + 15);
+        QCOMPARE(legendary.difficulty(), QString("legendary"));
+        QVERIFY(monsters(legendary) > monsters(expert));
         // The AI's bonus shows in its income; it is saved.
         GameState loaded;
         QStringList errors;

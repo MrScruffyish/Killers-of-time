@@ -222,7 +222,7 @@ Artifacts lie on the map (guarded by monsters; `value` 1..3 makes the guard stro
 trait bonuses are added to his traits), else carries it in his backpack (no bonus) until he wears it.
 
 ## balance.json "difficulty" and "aiSlotDifficulty"
-`difficulty`: one entry per overall level (`easy`, `normal`, `hard`, `expert`, chosen in the lobby):
+`difficulty`: one entry per overall level (`novice`, `easy`, `normal`, `hard`, `expert`, `legendary`, chosen in the lobby):
 `humanStartPercent` (starting resources of humans), `monsterPercent` (neutral monster group size),
 `aiIncomePercent` and `aiGrowthPercent` (+/- percent for AI players). `aiSlotDifficulty`: per AI
 slot level (`easy`, `normal`, `hard`), its `aiIncomePercent` / `aiGrowthPercent` are added.

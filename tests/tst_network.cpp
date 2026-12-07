@@ -746,6 +746,21 @@ private slots:
         for (const QJsonValue& v : info["saves"].toArray()) QVERIFY(v.toString().contains("_chapter"));
     }
 
+    void campaignUsesTheChosenDifficulty() {
+        QTemporaryDir saves;
+        server->setContent(&content);
+        server->setSaveDir(saves.path());
+        auto a = connectClient("Ann");
+        QTRY_VERIFY_WITH_TIMEOUT(a->isConnected() && !a->campaigns().isEmpty(), 3000);
+        a->setSettings({{"campaign", "first_war"}, {"difficulty", "legendary"}});
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().settings.campaign, QString("first_war"), 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().settings.difficulty, QString("legendary"), 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(a->lobby().slotList.size(), 2, 3000);
+        a->startGame();
+        QTRY_VERIFY_WITH_TIMEOUT(!a->view().isEmpty(), 3000);
+        QCOMPARE(a->view().value(QStringLiteral("difficulty")).toString(), QStringLiteral("legendary"));
+    }
+
     void choosingACampaignFillsTheOtherSeatsWithAi() {
         QTemporaryDir saves;
         server->setContent(&content);

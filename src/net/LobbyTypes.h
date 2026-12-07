@@ -50,7 +50,7 @@ struct LobbySettings {
     int mapWidth = 64;
     int mapHeight = 64;
     quint64 seed = 1;
-    QString difficulty = QStringLiteral("normal");  // easy, normal, hard, expert (balance.json)
+    QString difficulty = QStringLiteral("normal");  // novice, easy, normal, hard, expert, legendary (balance.json)
     QString scenario;  // scenario id (data/scenarios), empty = a random map
     QString campaign;  // campaign id (data/campaigns): its next chapter is played
     QString mapType = QStringLiteral("continent");  // random maps: continent or islands

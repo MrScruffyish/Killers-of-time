@@ -19,7 +19,7 @@ namespace kot::client {
 class CampaignBrowserWidget : public QWidget {
     Q_OBJECT
 public:
-    enum class Action { None, StartBeginning, LoadSave };
+    enum class Action { None, StartBeginning, Continue };
 
     explicit CampaignBrowserWidget(const QJsonArray& campaigns = {}, const QString& currentId = {},
                                    QWidget* parent = nullptr);

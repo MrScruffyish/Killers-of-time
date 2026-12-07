@@ -108,7 +108,7 @@ CampaignBrowserWidget::CampaignBrowserWidget(const QJsonArray& campaigns, const 
     });
     connect(m_continue, &QPushButton::clicked, this, [this]() {
         if (m_chosen.isEmpty() || m_chosen == QLatin1String("__random__")) return;
-        m_action = Action::LoadSave;
+        m_action = Action::Continue;
         emit actionChosen(m_action, m_chosen);
     });
 
@@ -239,18 +239,20 @@ void CampaignBrowserWidget::selectionChanged() {
     QTableWidgetItem* cell = m_table->item(m_table->currentRow(), 0);
     m_chosen = cell ? cell->data(Qt::UserRole).toString() : QString();
     m_start->setEnabled(!m_chosen.isEmpty());
-    m_continue->setVisible(m_hasPlayableSave);
-    m_continue->setEnabled(m_hasPlayableSave && !m_chosen.isEmpty() && m_chosen != QLatin1String("__random__"));
-    if (m_chosen.isEmpty()) {
-        m_details->clear();
-        return;
-    }
     const Entry* selected = nullptr;
     for (const Entry& entry : m_entries)
         if (entry.id == m_chosen) {
             selected = &entry;
             break;
         }
+    const bool canContinue = m_hasPlayableSave && selected && selected->id != QLatin1String("__random__")
+                             && selected->data["next"].toInt() > 0;
+    m_continue->setVisible(m_hasPlayableSave);
+    m_continue->setEnabled(canContinue);
+    if (m_chosen.isEmpty()) {
+        m_details->clear();
+        return;
+    }
     if (!selected) return;
     if (selected->id == QLatin1String("__random__")) {
         m_details->setText(tr("<h3>%1</h3><p>%2</p>").arg(selected->name.toHtmlEscaped(), selected->description.toHtmlEscaped()));

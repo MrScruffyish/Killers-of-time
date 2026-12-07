@@ -199,8 +199,12 @@ private slots:
         QCOMPARE(lobby.setSettings(1, {{"speed", 1}}).code, QString("invalid_value"));
         QCOMPARE(lobby.state().settings.mapWidth, 64);
         QCOMPARE(lobby.setSettings(1, {{"difficulty", "insane"}}).code, QString("invalid_value"));
+        QVERIFY(lobby.setSettings(1, {{"difficulty", "novice"}}).ok);
+        QCOMPARE(lobby.state().settings.difficulty, QString("novice"));
         QVERIFY(lobby.setSettings(1, {{"difficulty", "expert"}}).ok);
         QCOMPARE(lobby.state().settings.difficulty, QString("expert"));
+        QVERIFY(lobby.setSettings(1, {{"difficulty", "legendary"}}).ok);
+        QCOMPARE(lobby.state().settings.difficulty, QString("legendary"));
         QCOMPARE(lobby.state().settings.defeat, QString("week"));
         QCOMPARE(lobby.setSettings(1, {{"defeat", "never"}}).code, QString("invalid_value"));
         QVERIFY(lobby.setSettings(1, {{"defeat", "town"}}).ok);
@@ -211,7 +215,7 @@ private slots:
         kot::net::LobbyState copy;
         QVERIFY(kot::net::LobbyState::fromJson(lobby.state().toJson(), &copy, nullptr));
         QCOMPARE(copy.settings.defeat, QString("town"));
-        QCOMPARE(copy.settings.difficulty, QString("expert"));
+        QCOMPARE(copy.settings.difficulty, QString("legendary"));
         QCOMPARE(copy.settings.neutralTownPercent, 200);
         QCOMPARE(copy.settings.mapDwellingPercent, 0);
         QCOMPARE(copy.settings.minePercent, 50);

@@ -444,7 +444,7 @@ private slots:
         QCOMPARE(s.info.width, 32);
 
         GameSetupParams params;
-        params.difficulty = "hard";
+        params.difficulty = "legendary";
         PlayerSetup bot{"Bot", true, "simple", "humans", 2, "#00ff00"};
         params.players = {{"Ann", false, {}, "humans", 1, "#ff0000"}, bot};
         GameState gs;
@@ -454,7 +454,7 @@ private slots:
         QCOMPARE(gs.player(ids[0])->name, QString("Ann"));
         QCOMPARE(gs.player(ids[0])->race, reg.raceId("undead"));  // the scenario decides
         QCOMPARE(gs.player(ids[1])->controller, Player::Controller::Ai);
-        QCOMPARE(gs.player(ids[1])->incomePercent, reg.balance().level("hard").aiIncomePercent);
+        QCOMPARE(gs.player(ids[1])->incomePercent, reg.balance().level("legendary").aiIncomePercent);
         QVERIFY(gs.teamOf(ids[0]) != gs.teamOf(ids[1]));
         QCOMPARE(gs.day(), 1);
         QCOMPARE(gs.currentPlayer(), ids[0]);

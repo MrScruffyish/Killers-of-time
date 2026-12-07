@@ -49,6 +49,7 @@ private:
     const core::ContentRegistry* m_content;
     QWidget* m_slotHolder;
     QWidget* m_modeHolder;      // campaign/map tabs (solo games only)
+    QWidget* m_difficultyRow;   // shared by map and campaign setup
     QWidget* m_mapPage;         // slots, map picker and rules
     QStackedWidget* m_setupPages;
     QWidget* m_mapHolder;       // random / pre-built map picker
@@ -83,6 +84,8 @@ private:
     int m_listSavesSeq = 0;
     int m_saveInfoSeq = 0;
     int m_restartSeq = 0;
+    int m_campaignStartSeq = 0;             // restart_campaign reply: then start chapter 1
+    QMetaObject::Connection m_campaignStartConn;  // continue: wait for the chosen campaign in the lobby
     bool m_hasPlayableSave = false;
     bool m_saveInfoRequested = false;
     bool m_campaignMode = false;  // which tab is open, not the server's current mode

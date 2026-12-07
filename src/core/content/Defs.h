@@ -165,7 +165,7 @@ struct Balance {
     EconomyBalance economy;
     BattleBalance battle;
     VeterancyBalance veterancy;
-    QMap<QString, DifficultyLevel> difficulty;  // easy, normal, hard, expert
+    QMap<QString, DifficultyLevel> difficulty;  // novice, easy, normal, hard, expert, legendary
     QMap<QString, DifficultyLevel> aiSlot;      // easy, normal, hard: added for that AI
     const DifficultyLevel level(const QString& name) const { return difficulty.value(name); }
 };

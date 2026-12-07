@@ -277,7 +277,7 @@ private slots:
         QVERIFY(browser->isVisible());  // the browser is a page of this same window
         QVERIFY(!lobby->findChild<QDialog*>(QStringLiteral("campaignPickerDialog")));
         QVERIFY(selectCampaign(QStringLiteral("intrinsic-1")));
-        browser->findChild<QPushButton*>(QStringLiteral("campaignStartButton"))->click();
+        w.client().setSettings({{"campaign", QStringLiteral("intrinsic-1")}});
         QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().settings.campaign, QStringLiteral("intrinsic-1"), 5000);
         QTRY_COMPARE_WITH_TIMEOUT(w.client().lobby().slotList.size(), 2, 5000);
         QTRY_VERIFY_WITH_TIMEOUT(!lobby->findChild<QComboBox*>(QStringLiteral("scenario"))->isVisible(), 5000);
@@ -285,12 +285,16 @@ private slots:
         QVERIFY(campaignChoice->isChecked());
         QVERIFY(!mapChoice->isChecked());
         QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("mapSize"))->isVisible());
-        QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("difficulty"))->isVisible());
+        auto* difficulty = lobby->findChild<QComboBox*>(QStringLiteral("difficulty"));
+        QVERIFY(difficulty && difficulty->isVisible() && difficulty->isEnabled());  // shared by both modes
+        QCOMPARE(difficulty->count(), 6);
+        QVERIFY(difficulty->findData(QStringLiteral("novice")) >= 0);
+        QVERIFY(difficulty->findData(QStringLiteral("legendary")) >= 0);
         QVERIFY(!lobby->findChild<QSpinBox*>(QStringLiteral("neutralTownPercent"))->isVisible());
         QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("makeMapButton"))->isVisible());
         QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("loadButton"))->isVisible());
         QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("kind0"))->isVisible());  // slot table hidden too
-        QVERIFY(start->isVisible() && start->isEnabled());
+        QVERIFY(!start->isVisible());  // the browser buttons start a campaign
         QCOMPARE(w.client().lobby().slotList[0].kind, net::SlotKind::Human);
         QCOMPARE(w.client().lobby().slotList[1].kind, net::SlotKind::Ai);
 
@@ -303,7 +307,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(lobby->findChild<QComboBox*>(QStringLiteral("scenario"))->isVisible(), 5000);
         QVERIFY(!browser->isVisible());
         QVERIFY(mode->isVisible());
-        QVERIFY(start->isEnabled());
+        QVERIFY(start->isVisible() && start->isEnabled());
     }
 
     // Switching tabs hides the other page at once, without waiting for the server
@@ -333,7 +337,8 @@ private slots:
         QVERIFY(browser->isVisible());
         QVERIFY(!scenario->isVisible());
         QVERIFY(!mapSize->isVisible());
-        QVERIFY(!lobby->findChild<QComboBox*>(QStringLiteral("difficulty"))->isVisible());
+        QVERIFY(lobby->findChild<QComboBox*>(QStringLiteral("difficulty"))->isVisible());
+        QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("startButton"))->isVisible());
         QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("makeMapButton"))->isVisible());
         QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("loadButton"))->isVisible());
         QVERIFY(campaignChoice->isChecked() && !mapChoice->isChecked());
@@ -409,12 +414,15 @@ private slots:
         QCOMPARE(table->item(0, 0)->data(Qt::UserRole).toString(), QStringLiteral("alpha"));
         QVERIFY2(table->columnWidth(0) < 400, qPrintable(QString::number(table->columnWidth(0))));
 
-        choose(browser, QStringLiteral("huge"));
         auto* more = browser.findChild<QPushButton*>(QStringLiteral("campaignContinueButton"));
-        QVERIFY(more && !more->isHidden() && more->isEnabled());
+        QVERIFY(more && !more->isHidden());
+        choose(browser, QStringLiteral("huge"));
+        QVERIFY(!more->isEnabled());  // no progress for this one
+        choose(browser, QStringLiteral("alpha"));
+        QVERIFY(more->isEnabled());
         more->click();
-        QCOMPARE(int(browser.action()), int(CampaignBrowserWidget::Action::LoadSave));
-        QCOMPARE(browser.chosenCampaign(), QStringLiteral("huge"));
+        QCOMPARE(int(browser.action()), int(CampaignBrowserWidget::Action::Continue));
+        QCOMPARE(browser.chosenCampaign(), QStringLiteral("alpha"));
 
         CampaignBrowserWidget fresh(campaigns, QStringLiteral("alpha"));
         fresh.setHasPlayableSave(true);
@@ -426,6 +434,84 @@ private slots:
         CampaignBrowserWidget noSave(campaigns, QStringLiteral("alpha"));
         noSave.setHasPlayableSave(false);
         QVERIFY(noSave.findChild<QPushButton*>(QStringLiteral("campaignContinueButton"))->isHidden());
+    }
+
+    // The browser's Start from beginning button is the way into a campaign: it picks
+    // chapter 1 and starts it, with no extra generic Start game press.
+    void campaignStartButtonLaunchesChapterOne() {
+        QTemporaryDir saves;
+        server::GameServer server({"humans"}, {"passive"});
+        server.setContent(&reg);
+        server.setSaveDir(saves.path());
+        QVERIFY(server.start(0));
+
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.connectToServer(QStringLiteral("127.0.0.1"), server.port(), "Ann", {}, false, false, false, true);
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("lobby"), 5000);
+
+        auto* lobby = w.lobbyPage();
+        lobby->findChild<QPushButton*>(QStringLiteral("gameModeCampaign"))->click();
+        auto* browser = lobby->findChild<CampaignBrowserWidget*>(QStringLiteral("campaignBrowser"));
+        auto* table = browser->findChild<QTableWidget*>(QStringLiteral("campaignList"));
+        QTRY_VERIFY_WITH_TIMEOUT(table->rowCount() > 0, 5000);
+        for (int row = 0; row < table->rowCount(); ++row)
+            if (table->item(row, 0)->data(Qt::UserRole).toString() == QStringLiteral("first_war")) {
+                table->selectRow(row);
+                break;
+            }
+        QVERIFY(browser->chosenCampaign() == QStringLiteral("first_war"));
+        QVERIFY(!lobby->findChild<QPushButton*>(QStringLiteral("startButton"))->isVisible());
+        auto* start = browser->findChild<QPushButton*>(QStringLiteral("campaignStartButton"));
+        QVERIFY(start && start->isEnabled());
+        start->click();
+
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("game"), 8000);
+        const QJsonObject campaign = w.client().view().value(QStringLiteral("campaign")).toObject();
+        QCOMPARE(campaign.value(QStringLiteral("id")).toString(), QStringLiteral("first_war"));
+        QCOMPARE(campaign.value(QStringLiteral("chapter")).toInt(), 1);
+    }
+
+    // Continue uses the saved chapter, and starts it without the generic button too.
+    void campaignContinueButtonLaunchesSavedChapter() {
+        QTemporaryDir saves;
+        const QString token = net::newGameToken();
+        saveOneHumanGame(saves.path(), token, "campaign-progress");
+        QFile progress(saves.filePath(QStringLiteral("campaign_first_war.json")));
+        QVERIFY(progress.open(QIODevice::WriteOnly));
+        progress.write(R"({"campaign":"first_war","next":1})");
+        progress.close();
+
+        server::GameServer server({"humans"}, {"passive"});
+        server.setContent(&reg);
+        server.setSaveDir(saves.path());
+        QVERIFY(server.start(0));
+
+        MainWindow w;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.connectToServer(QStringLiteral("127.0.0.1"), server.port(), "Ann", token, false, false, false, true);
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("lobby"), 5000);
+
+        auto* lobby = w.lobbyPage();
+        lobby->findChild<QPushButton*>(QStringLiteral("gameModeCampaign"))->click();
+        auto* browser = lobby->findChild<CampaignBrowserWidget*>(QStringLiteral("campaignBrowser"));
+        auto* table = browser->findChild<QTableWidget*>(QStringLiteral("campaignList"));
+        QTRY_VERIFY_WITH_TIMEOUT(table->rowCount() > 0, 5000);
+        for (int row = 0; row < table->rowCount(); ++row)
+            if (table->item(row, 0)->data(Qt::UserRole).toString() == QStringLiteral("first_war")) {
+                table->selectRow(row);
+                break;
+            }
+        auto* more = browser->findChild<QPushButton*>(QStringLiteral("campaignContinueButton"));
+        QTRY_VERIFY_WITH_TIMEOUT(more->isVisible() && more->isEnabled(), 5000);
+        more->click();
+
+        QTRY_COMPARE_WITH_TIMEOUT(w.currentPage(), QStringLiteral("game"), 8000);
+        const QJsonObject campaign = w.client().view().value(QStringLiteral("campaign")).toObject();
+        QCOMPARE(campaign.value(QStringLiteral("id")).toString(), QStringLiteral("first_war"));
+        QCOMPARE(campaign.value(QStringLiteral("chapter")).toInt(), 2);
     }
 
     // Saving asks for a name in a roomy dialog, not the tiny stock one.
@@ -2301,9 +2387,17 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(game->findChild<QWidget*>("levelUpDialog") != nullptr, 5000);
         QVERIFY2(!game->findChild<QWidget*>("gameOverDialog"),
                  "the victory screen must wait for the last level-up");
-        auto* later = game->findChild<QWidget*>("levelUpDialog")->findChild<QPushButton*>("levelUpChooseNow");
-        QVERIFY(later);
-        QTest::mouseClick(later, Qt::LeftButton);
+        auto* choose = game->findChild<QWidget*>("levelUpDialog")->findChild<QPushButton*>("levelUpChooseNow");
+        QVERIFY(choose);
+        QTest::mouseClick(choose, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(game->heroDialog()->isVisible(), 5000);
+        QCOMPARE(game->heroDialog()->heroId(), heroId);
+        QVERIFY2(!game->findChild<QWidget*>("gameOverDialog"),
+                 "the victory screen must wait until the level-up is spent");
+        // Spend the last pick; only then may the victory screen appear.
+        w.client().sendCommand(QStringLiteral("pick_trait"), {{"hero", heroId}, {"trait", reg.known().defense.index()}});
+        QTRY_VERIFY_WITH_TIMEOUT(game->view().hero(heroId) && game->view().hero(heroId)->pendingTraitPicks == 0, 5000);
+        game->heroDialog()->accept();
         QTRY_VERIFY_WITH_TIMEOUT(game->findChild<QWidget*>("gameOverDialog") != nullptr, 5000);
     }
 
