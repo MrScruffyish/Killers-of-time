@@ -1070,8 +1070,8 @@ void GamePage::showPendingEnd() {
 }
 
 void GamePage::announceLevelUps(bool firstView) {
-    // A hero who just gained a level: a fanfare and a window that says so, with
-    // the way to choose the trait right there.
+    // A hero who just gained a level: a fanfare and a window that says so. Level-ups
+    // are mandatory and come before any other window (the next chapter waits for them).
     for (const ViewHero* h : m_view.myHeroes()) {
         const int before = m_knownPicks.value(h->id, h->pendingTraitPicks);
         m_knownPicks.insert(h->id, h->pendingTraitPicks);
@@ -1083,6 +1083,9 @@ void GamePage::announceLevelUps(bool firstView) {
         box->setObjectName("levelUpDialog");
         box->setWindowTitle(tr("Level up"));
         box->setAttribute(Qt::WA_DeleteOnClose);
+        box->setModal(true);
+        box->setWindowFlag(Qt::WindowCloseButtonHint, false);
+        box->setWindowFlag(Qt::WindowContextHelpButtonHint, false);
         auto* v = new QVBoxLayout(box);
         auto* row = new QHBoxLayout();
         auto* face = new QLabel(box);
@@ -1097,30 +1100,68 @@ void GamePage::announceLevelUps(bool firstView) {
         v->addLayout(row);
         auto* buttons = new QHBoxLayout();
         buttons->addStretch(1);
-        auto* later = new QPushButton(tr("Later"), box);
         auto* now = new QPushButton(tr("Choose now"), box);
         now->setObjectName("levelUpChooseNow");
         now->setDefault(true);
-        for (QPushButton* b : {later, now}) {
-            b->setMinimumSize(130, 38);
-            buttons->addWidget(b);
-        }
+        now->setMinimumSize(130, 38);
+        buttons->addWidget(now);
         v->addLayout(buttons);
         const int id = h->id;
         ++m_openLevelUpDialogs;
-        connect(box, &QDialog::finished, this, [this](int) {
+        connect(box, &QDialog::finished, this, [this, id, box](int) {
             if (m_openLevelUpDialogs > 0) --m_openLevelUpDialogs;
-            showPendingEnd();
+            const ViewHero* still = m_view.hero(id);
+            if (still && still->own && still->pendingTraitPicks > 0) {
+                // "Choose now" opens the hero screen; wait for it to close.
+                if (box->property("chooseNow").toBool()) return;
+                // Mandatory: keep asking until the trait is chosen.
+                if (m_heroDialog && m_heroDialog->isVisible() && m_heroDialog->heroId() == id) {
+                    connect(m_heroDialog, &QDialog::finished, this, [this, id]() {
+                        const ViewHero* h = m_view.hero(id);
+                        if (h && h->own && h->pendingTraitPicks > 0) {
+                            m_knownPicks.insert(id, 0);
+                            QTimer::singleShot(0, this, [this]() { announceLevelUps(false); });
+                        } else {
+                            QTimer::singleShot(0, this, [this]() {
+                                announceLevelUps(false);
+                                showPendingEnd();
+                            });
+                        }
+                    }, Qt::SingleShotConnection);
+                    return;
+                }
+                m_knownPicks.insert(id, 0);
+                QTimer::singleShot(0, this, [this]() { announceLevelUps(false); });
+                return;
+            }
+            QTimer::singleShot(0, this, [this]() {
+                announceLevelUps(false);
+                showPendingEnd();
+            });
         });
-        connect(later, &QPushButton::clicked, box, &QDialog::close);
         connect(now, &QPushButton::clicked, this, [this, box, id]() {
-            box->close();
             selectHero(id);
             m_heroDialog->showHero(m_view, id);
+            connect(m_heroDialog, &QDialog::finished, this, [this, id]() {
+                const ViewHero* h = m_view.hero(id);
+                if (h && h->own && h->pendingTraitPicks > 0) {
+                    m_knownPicks.insert(id, 0);
+                    QTimer::singleShot(0, this, [this]() { announceLevelUps(false); });
+                } else {
+                    QTimer::singleShot(0, this, [this]() {
+                        announceLevelUps(false);
+                        showPendingEnd();
+                    });
+                }
+            }, Qt::SingleShotConnection);
+            box->setProperty("chooseNow", true);
+            box->accept();
         });
         box->show();
         box->raise();
+        return;
     }
+    showPendingEnd();
 }
 
 QString GamePage::moveStopNotice(const QJsonObject& info) {
