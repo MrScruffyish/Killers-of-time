@@ -257,6 +257,11 @@ void TownDialog::showTown(const GameView& view, int townId) {
     rebuild();
     show();
     raise();
+    // Keep the main window's resource strip visible.
+    if (QWidget* p = parentWidget()) {
+        const int minY = p->mapToGlobal(QPoint(0, 0)).y() + 110;
+        if (frameGeometry().top() < minY) move(x(), minY);
+    }
 }
 
 void TownDialog::refresh(const GameView& view) {
