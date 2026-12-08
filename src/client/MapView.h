@@ -74,6 +74,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void paintGround(QPainter& p);   // terrain, edges, coasts, trees and fog (cached)
     void paintObjects(QPainter& p);  // everything on top: towns, armies, heroes, routes, banner
+    void paintViewport();
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;

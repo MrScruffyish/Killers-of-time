@@ -6,6 +6,9 @@ for the user to build and run (simple changes need none); one test run resolves 
 line waiting for it, and the agent then removes them.
 
 ## TODO
+98. Starting a campaign with `playtest.sh` can show messed-up graphics (random parts drawn repeatedly on screen). Reproduce, find the cause, and fix.
+
+97. When winning and leveling up, I close the "go to next scenario" window and then level up my hero. then there is no way of going to next scenario. leveling up should always be mandatory and forced to be done first, before any other window.
 
 1. Playtest the real client and work off the user's notes.
 1.1 Full single-player game: UI, rules, town and battle screens.
@@ -29,22 +32,37 @@ line waiting for it, and the agent then removes them.
 6. Object memory after a reconnect.
 6.1 Keep remembered towns, mines, dwellings and treasures on the server.
 6.2 Send them back in the view after a reconnect.
+96. The generated placeholders made terrain read as flat colour and units as little more than
+    silhouettes. Add hand-made custom-art families for the most visible tiles (grass, sea, sand,
+    dirt, snow, swamp), the forest/hill/mountain features and the common starter units, each with
+    its @2/@4 copies so `make art` cannot overwrite them.
+
+95. In campaign mode the generic Start game button was still shown, while the browser's
+    Start from beginning / Continue buttons only chose the chapter and left you in setup.
+    Hide Start game there and let both browser buttons start the game directly.
+
+94. The shared game-difficulty row was cramped: its label and combo used the small default setup font.
+    Give the difficulty row a larger font and a little padding, and slightly enlarge the map-rule
+    controls in the same setup window.
+
+93. Campaigns did not offer the difficulty setting: the combo lived on the Map page and was disabled
+    when Campaign was active. Put one Difficulty row in the shared setup area so it works for both
+    modes, keep normal unchanged, and add "Novice" (easier) and "Legendary" (harder), for six levels.
+
+92. The play log warned `art: no picture ./button/town.png` and `./button/army.png` at
+    startup. Those buttons load while `ConnectPage` is constructed, before `MainWindow`
+    sets the art directory, so the two icons stay as magenta placeholders. Set the art
+    directory before any page loads art.
+
 91. At the start of turn 22 a hero walked onto an enemy-owned mine, but the mine was
     not taken over. She actually stopped one tile short: an unseen enemy came into sight
     and the move ended there, so there was no arrival to capture on. Keep that rule,
     but show a clear on-screen note when a move stops before its destination.
 
-91.1 **MANUAL**: run `make test`; client tests cover the wording of the stop note.
-    On screen, move towards a mine with an unseen enemy nearby and check the note says
-    the move stopped and that Enter continues the kept route.
-
 90. The town build list's upgrade text was too wordy: it repeated the old dwelling's
     attack/defense/HP and always printed the weekly growth, even when an upgrade creates
     units at the same rate. Say only what the upgrade recruits; add "(+N extra/w)" only
     when the rate actually changes.
-
-90.1 **MANUAL**: run `make test`; client tests cover the shorter upgrade text and the
-    changed-rate suffix. Then check the town build list on screen.
 
 89. In the last battle a single attack looked wrong: the attacker and its target kept
     lunging toward each other and back, several hexes apart. Replies that arrive mid-swing
@@ -53,19 +71,9 @@ line waiting for it, and the agent then removes them.
     melee lunged from its old hex across the field. Cap the lunge, keep effects in order,
     and let auto-play wait for the animation.
 
-89.1 **MANUAL**: run `make test`; client tests cover extra event batches not restarting a
-    blow, a bounded lunge and auto-play waiting for the animation. Then watch a battle on
-    screen, including the final blow with auto-play on, and confirm each attack lunges once
-    over a short distance.
-
 88. The embedded campaign browser stretched the Campaign column to fill the table, leaving the
     description panel cramped. Size every column to its text plus a small margin, cap the table's
     width to those columns, and give the details panel the rest of the space.
-
-88.1 **MANUAL**: run `make test`; client tests cover content-width campaign columns and a bounded
-    table width. Then check on screen that the campaign name column no longer eats the window and
-    the full description is easy to read.
-
 
 ## TBD
 

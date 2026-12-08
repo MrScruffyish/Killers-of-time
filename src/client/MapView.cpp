@@ -42,6 +42,8 @@ MapView::MapView(const core::ContentRegistry* content, QWidget* parent)
             m_terrainKeys.append(t.key);
         }
     viewport()->setMouseTracking(true);
+    viewport()->setAttribute(Qt::WA_OpaquePaintEvent);
+    viewport()->setAutoFillBackground(false);
     m_showGrid = QSettings().value(QStringLiteral("map/grid"), true).toBool();
     horizontalScrollBar()->setSingleStep(m_tile);
     verticalScrollBar()->setSingleStep(m_tile);
@@ -351,6 +353,10 @@ bool MapView::viewportEvent(QEvent* event) {
         const QString text = describeTile(tileAt(help->pos()));
         if (text.isEmpty()) QToolTip::hideText();
         else QToolTip::showText(help->globalPos(), text, viewport());
+        return true;
+    }
+    if (event->type() == QEvent::Paint) {
+        paintViewport();
         return true;
     }
     return QAbstractScrollArea::viewportEvent(event);
@@ -664,7 +670,11 @@ QColor MapView::ownerColor(int owner) const {
     return p ? QColor(p->color) : QColor("#999999");  // neutral
 }
 
-void MapView::paintEvent(QPaintEvent*) {
+void MapView::paintEvent(QPaintEvent* event) {
+    QAbstractScrollArea::paintEvent(event);
+}
+
+void MapView::paintViewport() {
     net::timing::paintStarted();
     QPainter screen(viewport());
     if (m_view.width == 0) {
