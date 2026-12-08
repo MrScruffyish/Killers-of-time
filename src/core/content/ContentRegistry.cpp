@@ -968,6 +968,8 @@ void ContentRegistry::loadBalance(const QString& dir, QStringList& errors) {
         BattleBalance bb;
         bb.maxRounds = br.optionalInt(QStringLiteral("maxRounds"), bb.maxRounds, 1, 1000);
         bb.experiencePerHp = br.optionalInt(QStringLiteral("experiencePerHp"), bb.experiencePerHp, 0, 1000);
+        bb.retreatExperiencePercent = br.optionalInt(QStringLiteral("retreatExperiencePercent"), bb.retreatExperiencePercent, 0, 100);
+        bb.surrenderExperiencePercent = br.optionalInt(QStringLiteral("surrenderExperiencePercent"), bb.surrenderExperiencePercent, 0, 100);
         bb.attackPercentPerPoint = br.optionalInt(QStringLiteral("attackPercentPerPoint"), bb.attackPercentPerPoint, 0, 100);
         bb.maxAttackPercent = br.optionalInt(QStringLiteral("maxAttackPercent"), bb.maxAttackPercent, 0, 10000);
         bb.defensePercentPerPoint = br.optionalInt(QStringLiteral("defensePercentPerPoint"), bb.defensePercentPerPoint, 0, 100);

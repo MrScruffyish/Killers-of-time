@@ -99,6 +99,8 @@ struct EconomyBalance {
 struct BattleBalance {
     int maxRounds = 30;              // then the battle is a draw
     int experiencePerHp = 1;         // winner's hero XP per HP of killed enemy units
+    int retreatExperiencePercent = 10; // XP on enemy retreat: this percent of a full win
+    int surrenderExperiencePercent = 5; // XP on enemy surrender: this percent of a full win
     int attackPercentPerPoint = 5;
     int maxAttackPercent = 300;
     int defensePercentPerPoint = 3;

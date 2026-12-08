@@ -119,6 +119,14 @@ private slots:
         QVERIFY(gs.army(mine())->totalUnits() > 0);
         QCOMPARE(gs.player(p2)->resources.value(R("gold")), std::min(cost, 1000));
         QCOMPARE(gs.player(p1)->resources.value(R("gold")), 1000 - std::min(cost, 1000));
+        // Surrender gives reduced XP (balance.surrenderExperiencePercent of a full win).
+        int xpHp = 0;
+        for (auto it = r.attacker.losses.cbegin(); it != r.attacker.losses.cend(); ++it)
+            xpHp += it.value() * reg.unit(it.key())->maxHp;
+        for (const UnitStack& st : gs.army(mine())->stacks)
+            xpHp += st.count() * st.maxHp();  // survivors also count (reduced)
+        QCOMPARE(r.experience, xpHp * reg.balance().battle.experiencePerHp
+                                   * reg.balance().battle.surrenderExperiencePercent / 100);
         // He leaves for his town with the army (cannot be caught again on the spot).
         QCOMPARE(r.retreatedTo, QString("Home"));
         QCOMPARE(gs.army(mine())->pos, (Pos{6, 6}));
@@ -419,6 +427,7 @@ private slots:
         gs.addTown("Home", RC("humans"), {6, 6}, p1);
         Battle b(gs, reg, mine(), m, 1);
         while (b.activeUnit()->side != 0) b.act(defend());
+        const int beforeXp = gs.hero(hero)->experience;
         QVERIFY(b.act(retreat).isEmpty());
         QCOMPARE(b.outcome(), Battle::Outcome::DefenderWon);
         const BattleReport r = applyBattleResult(gs, reg, b);
@@ -427,6 +436,9 @@ private slots:
         QVERIFY(gs.hero(hero));
         QVERIFY(gs.army(mine())->stacks.isEmpty());
         QCOMPARE(r.retreatedTo, QString("Home"));
+        // The winner is the monsters (no hero), so no hero XP is awarded.
+        QCOMPARE(r.experience, 0);
+        QCOMPARE(gs.hero(hero)->experience, beforeXp);
     }
 
     void aRetreatingHeroFleesToTheNearestTown() {

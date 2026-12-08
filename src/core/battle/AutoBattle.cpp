@@ -64,6 +64,33 @@ BattleReport applyBattleResult(GameState& state, const ContentRegistry& content,
 
     const int winner = report.attackerWon() ? 0 : 1;
     const int loser = 1 - winner;
+    Army* lost = state.army(battle.army(loser));
+    if (!lost) return report;
+    if (battle.retreated(loser)) {  // the hero got away; his army is lost
+        // Fleeing survivors count for a reduced reward (rout) instead of full kill XP.
+        for (const UnitStack& st : lost->stacks) {
+            sides[loser]->losses[st.unitTypeId()] += st.count();
+            killedHp[loser] += st.count() * st.maxHp();
+        }
+        if (Hero* h = state.hero(battle.hero(winner))) {
+            report.experience = killedHp[loser] * content.balance().battle.experiencePerHp
+                                 * content.balance().battle.retreatExperiencePercent / 100;
+            report.levelsGained = addExperience(*h, content, report.experience);
+        }
+        lost->stacks.clear();
+        report.retreated = true;
+        // He flees to the nearest own town with no hero in it, and rests there today.
+        if (const Town* best = retreatTown(state, *lost)) {
+            lost->pos = best->pos;
+            report.retreatedTo = best->name;
+            if (Hero* h = state.hero(lost->hero)) {
+                h->movementPoints = 0;
+                h->destination.reset();
+                h->inBoat = false;
+            }
+        }
+        return report;
+    }
     if (Hero* h = state.hero(battle.hero(winner))) {
         report.experience = killedHp[loser] * content.balance().battle.experiencePerHp;
         report.levelsGained = addExperience(*h, content, report.experience);
@@ -85,9 +112,15 @@ BattleReport applyBattleResult(GameState& state, const ContentRegistry& content,
             }
         }
     }
-    Army* lost = state.army(battle.army(loser));
-    if (!lost) return report;
     if (battle.surrendered(loser)) {  // he paid: hero and army stay
+        // Surrendering survivors count for a reduced reward instead of full kill XP.
+        int xpHp = killedHp[loser];
+        for (const UnitStack& st : lost->stacks) xpHp += st.count() * st.maxHp();
+        if (Hero* h = state.hero(battle.hero(winner))) {
+            report.experience = xpHp * content.balance().battle.experiencePerHp
+                                 * content.balance().battle.surrenderExperiencePercent / 100;
+            report.levelsGained = addExperience(*h, content, report.experience);
+        }
         const int price = battle.surrenderCost(loser);
         Player* payer = state.player(battle.owner(loser));
         Player* payee = state.player(battle.owner(winner));
@@ -101,25 +134,6 @@ BattleReport applyBattleResult(GameState& state, const ContentRegistry& content,
         if (const Town* refuge = retreatTown(state, *lost)) {
             lost->pos = refuge->pos;
             report.retreatedTo = refuge->name;
-            if (Hero* h = state.hero(lost->hero)) {
-                h->movementPoints = 0;
-                h->destination.reset();
-                h->inBoat = false;
-            }
-        }
-        return report;
-    }
-    if (battle.retreated(loser)) {  // the hero got away; his army is lost
-        for (const UnitStack& st : lost->stacks) {
-            sides[loser]->losses[st.unitTypeId()] += st.count();
-            killedHp[loser] += st.count() * st.maxHp();
-        }
-        lost->stacks.clear();
-        report.retreated = true;
-        // He flees to the nearest own town with no hero in it, and rests there today.
-        if (const Town* best = retreatTown(state, *lost)) {
-            lost->pos = best->pos;
-            report.retreatedTo = best->name;
             if (Hero* h = state.hero(lost->hero)) {
                 h->movementPoints = 0;
                 h->destination.reset();
