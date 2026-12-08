@@ -44,6 +44,7 @@ struct CampaignDef {
     QString id;
     QString name;
     QString description;
+    QString playerRace;  // race key, or "random"/empty = keep scenario's race
     QStringList scenarios;
     int carryHeroes = 1;
     int maxLevel = 0;  // 0 = no limit
@@ -83,5 +84,11 @@ int giveGoalArtifacts(GameState& state, const ContentRegistry& content, PlayerId
 // Applies the legacy the player has built up: spells to the first hero, monuments to his
 // towns. Returns how many things were granted (for tests and logging).
 int applyLegacy(GameState& state, const ContentRegistry& content, PlayerId player, const CampaignProgress& progress);
+
+// Forces a player to a campaign race (player race, owned towns, hero class/army).
+// Returns false when the race is unknown or has no hero class.
+bool applyCampaignRace(GameState& state, const ContentRegistry& content, PlayerId player, const QString& raceKey);
+// Sets only the player's/towns' race (used when carried heroes already define the class).
+void applyCampaignPlayerRace(GameState& state, const ContentRegistry& content, PlayerId player, const QString& raceKey);
 
 }  // namespace kot::core

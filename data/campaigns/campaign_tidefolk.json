@@ -1,0 +1,15 @@
+{
+  "id": "campaign_tidefolk",
+  "name": "Tides of War",
+  "description": "Tidefolk campaign: raid and conquer across three wars.",
+  "playerRace": "tidefolk",
+  "scenarios": [
+    "two_kingdoms",
+    "three_realms",
+    "siege_of_the_capital"
+  ],
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  }
+}

@@ -267,10 +267,19 @@ void CampaignBrowserWidget::selectionChanged() {
     const QString size = selected->mapArea > 0
                              ? tr("%1x%2").arg(selected->data["averageWidth"].toInt()).arg(selected->data["averageHeight"].toInt())
                              : tr("unknown");
-    m_details->setText(tr("<h3>%1</h3><p>%2</p><p><b>Chapters (%3):</b> %4</p><p><b>Average map:</b> %5</p><p>%6</p>")
-                           .arg(selected->name.toHtmlEscaped(), selected->description.toHtmlEscaped())
+    const QString race = selected->data["playerRace"].toString();
+    const QString raceLine = race.isEmpty() || race == QLatin1String("random")
+                                 ? tr("From the first chapter")
+                                 : race.toHtmlEscaped();
+    const int carry = selected->data["carryHeroes"].toInt(1);
+    const QString carryLine = carry > 0
+                                  ? tr("Yes: your best hero (level) carries over with a fresh army of your race.")
+                                  : tr("No carryover: each chapter starts fresh.");
+    m_details->setText(tr("<h3>%1</h3><p>%2</p><p><b>Faction:</b> %3</p><p><b>Hero carryover:</b> %4</p><p><b>Chapters (%5):</b> %6</p><p><b>Average map:</b> %7</p><p>%8</p>")
+                           .arg(selected->name.toHtmlEscaped(), selected->description.toHtmlEscaped(),
+                                raceLine, carryLine)
                            .arg(selected->chapters)
-                           .arg(size, selected->chapterNames.join(QStringLiteral(", ")).toHtmlEscaped(), progress));
+                           .arg(selected->chapterNames.join(QStringLiteral(", ")).toHtmlEscaped(), size, progress));
 }
 
 }  // namespace kot::client

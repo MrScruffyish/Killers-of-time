@@ -1,0 +1,15 @@
+{
+  "id": "campaign_giants",
+  "name": "The Stomping Grounds",
+  "description": "Giant campaign: crush three realms with the same stone caller.",
+  "playerRace": "giants",
+  "scenarios": [
+    "two_kingdoms",
+    "three_realms",
+    "siege_of_the_capital"
+  ],
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  }
+}

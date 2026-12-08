@@ -1,0 +1,15 @@
+{
+  "id": "campaign_ashborn",
+  "name": "Ashes of Conquest",
+  "description": "Ashborn campaign: burn a path through three wars with the same hellknight.",
+  "playerRace": "ashborn",
+  "scenarios": [
+    "two_kingdoms",
+    "three_realms",
+    "siege_of_the_capital"
+  ],
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  }
+}

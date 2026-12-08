@@ -1,0 +1,15 @@
+{
+  "id": "campaign_orcs",
+  "name": "Blood Trail",
+  "description": "Orc campaign: carve a path through three wars with the same warlord.",
+  "playerRace": "orcs",
+  "scenarios": [
+    "two_kingdoms",
+    "three_realms",
+    "siege_of_the_capital"
+  ],
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  }
+}

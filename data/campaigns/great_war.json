@@ -1,7 +1,7 @@
 {
   "id": "great_war",
   "name": "The Great War",
-  "description": "Three wars, one hero: from the dwarven passes through the orc horde to the struggle of the five realms. Your best hero returns in the next chapter, keeping only his level - a fresh army waits there.",
+  "description": "Three wars, one dwarven hero: hold the mountain pass, break the horde, then face the five realms. Your best hero returns in the next chapter, keeping only his level - a fresh army waits there.",
   "scenarios": [
     "mountain_kings",
     "orc_horde",
@@ -10,5 +10,6 @@
   "carryOver": {
     "heroes": 1,
     "maxLevel": 0
-  }
+  },
+  "playerRace": "dwarves"
 }

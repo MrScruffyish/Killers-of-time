@@ -1,0 +1,15 @@
+{
+  "id": "campaign_undead",
+  "name": "The Long Night",
+  "description": "Undead campaign: raise an unstoppable host across three wars.",
+  "playerRace": "undead",
+  "scenarios": [
+    "two_kingdoms",
+    "three_realms",
+    "siege_of_the_capital"
+  ],
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  }
+}

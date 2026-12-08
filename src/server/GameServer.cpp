@@ -130,10 +130,13 @@ QJsonArray GameServer::campaignsJson() const {
         }
         const int averageWidth = knownSizes ? (totalWidth + knownSizes / 2) / knownSizes : 0;
         const int averageHeight = knownSizes ? (totalHeight + knownSizes / 2) / knownSizes : 0;
-        list.append(QJsonObject{{"id", c.id}, {"name", c.name}, {"description", c.description},
-                                {"chapters", chapters}, {"chapterIds", QJsonArray::fromStringList(c.scenarios)},
-                                {"seats", seats}, {"next", p.next},
-                                {"averageWidth", averageWidth}, {"averageHeight", averageHeight}});
+        QJsonObject obj{{"id", c.id}, {"name", c.name}, {"description", c.description},
+                        {"chapters", chapters}, {"chapterIds", QJsonArray::fromStringList(c.scenarios)},
+                        {"seats", seats}, {"next", p.next},
+                        {"averageWidth", averageWidth}, {"averageHeight", averageHeight}};
+        obj.insert("playerRace", c.playerRace);
+        obj.insert("carryHeroes", c.carryHeroes);
+        list.append(obj);
     }
     return list;
 }

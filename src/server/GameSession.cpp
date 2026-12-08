@@ -173,6 +173,11 @@ bool GameSession::start(const net::LobbyState& lobby, QString* error) {
                 break;
             }
         if (!m_campaignPlayer.isValid() && !ids.isEmpty()) m_campaignPlayer = ids.first();
+        const bool hasRace = !campaign.playerRace.isEmpty() && campaign.playerRace != QStringLiteral("random");
+        if (hasRace && progress.next == 0 && progress.heroes.isEmpty())
+            applyCampaignRace(m_state, m_content, m_campaignPlayer, campaign.playerRace);
+        else if (hasRace)
+            applyCampaignPlayerRace(m_state, m_content, m_campaignPlayer, campaign.playerRace);
         if (!progress.heroes.isEmpty())
             applyCarriedHeroes(m_state, m_content, m_campaignPlayer, progress.heroes, campaign.maxLevel);
         if (!progress.artifacts.isEmpty())

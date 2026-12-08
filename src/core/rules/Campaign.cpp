@@ -78,6 +78,7 @@ bool loadCampaign(const QString& path, CampaignDef* out, QStringList* errors) {
     d.id = o.value("id").toString();
     d.name = o.value("name").toString(d.id);
     d.description = o.value("description").toString();
+    d.playerRace = o.value("playerRace").toString();
     for (const QJsonValue& v : o.value("scenarios").toArray()) d.scenarios << v.toString();
     const QJsonObject carry = o.value("carryOver").toObject();
     d.carryHeroes = std::clamp(carry.value("heroes").toInt(1), 0, 8);
@@ -272,6 +273,57 @@ int applyLegacy(GameState& state, const ContentRegistry& content, PlayerId playe
             ++granted;
         }
     return granted;
+}
+
+bool applyCampaignRace(GameState& state, const ContentRegistry& content, PlayerId player, const QString& raceKey) {
+    const RaceId race = content.raceId(raceKey);
+    if (!race.isValid()) return false;
+    const HeroClassDef* cls = nullptr;
+    for (const HeroClassDef& c : content.heroClasses())
+        if (c.race == race) { cls = &c; break; }
+    if (!cls) return false;
+    Player* p = state.player(player);
+    if (!p) return false;
+    p->race = race;
+    for (Town& t : state.towns())
+        if (t.owner == player) t.race = race;
+    QList<HeroId> mine;
+    for (const Hero& h : state.heroes())
+        if (h.owner == player) mine << h.id;
+    std::sort(mine.begin(), mine.end());
+    for (int i = 0; i < mine.size(); ++i) {
+        Hero* h = state.hero(mine[i]);
+        if (!h) continue;
+        h->classId = cls->id;
+        h->level = 1;
+        h->experience = 0;
+        h->pendingTraitPicks = 0;
+        h->traits = cls->baseTraits;
+        h->spells = cls->startingSpells;
+        h->spellPoints = maxSpellPoints(*h, content);
+        // Keep the scenario's starting army size/units but convert to this race.
+        convertArmyToRace(state, content, h->army, race);
+        // If conversion left nothing (shouldn't happen), give starting army.
+        Army* army = state.army(h->army);
+        if (army && army->stacks.isEmpty()) {
+            for (auto it = cls->startingArmy.begin(); it != cls->startingArmy.end(); ++it) {
+                const UnitDef* u = content.unit(it.key());
+                if (u) army->addUnits(it.key(), it.value(), u->maxHp);
+            }
+        }
+    }
+    refreshHeroMovement(state, content, player);
+    return true;
+}
+
+void applyCampaignPlayerRace(GameState& state, const ContentRegistry& content, PlayerId player, const QString& raceKey) {
+    const RaceId race = content.raceId(raceKey);
+    if (!race.isValid()) return;
+    Player* p = state.player(player);
+    if (!p) return;
+    p->race = race;
+    for (Town& t : state.towns())
+        if (t.owner == player) t.race = race;
 }
 
 }  // namespace kot::core

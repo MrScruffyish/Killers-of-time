@@ -1,16 +1,17 @@
 {
-    "carryOver": {
-        "heroes": 1,
-        "maxLevel": 0
-    },
-    "description": "Five trials across the realm: slay the flying purple people eater, bring back the Dragon Blade, chart the unexplored west, hold your towns through a long siege, then unite the lands. Your best hero returns in the next chapter, keeping only his level - a fresh army waits there.",
-    "id": "intrinsic-1",
-    "name": "The Purple Scourge",
-    "scenarios": [
-        "intrinsic-1_1",
-        "intrinsic-1_2",
-        "intrinsic-1_3",
-        "intrinsic-1_4",
-        "intrinsic-1_5"
-    ]
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  },
+  "description": "Five trials across the realm: slay the flying purple people eater, bring back the Dragon Blade, chart the unexplored west, hold your towns through a long siege, then unite the lands. Your best hero returns in the next chapter, keeping only his level - a fresh army waits there.",
+  "id": "intrinsic-1",
+  "name": "The Purple Scourge",
+  "scenarios": [
+    "intrinsic-1_1",
+    "intrinsic-1_2",
+    "intrinsic-1_3",
+    "intrinsic-1_4",
+    "intrinsic-1_5"
+  ],
+  "playerRace": "humans"
 }

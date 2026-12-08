@@ -1,0 +1,15 @@
+{
+  "id": "campaign_sylvan",
+  "name": "The Green March",
+  "description": "Sylvan campaign: defend the living woods and carry your hero through three wars.",
+  "playerRace": "sylvan",
+  "scenarios": [
+    "two_kingdoms",
+    "three_realms",
+    "siege_of_the_capital"
+  ],
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  }
+}

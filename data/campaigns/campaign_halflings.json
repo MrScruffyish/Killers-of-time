@@ -1,0 +1,15 @@
+{
+  "id": "campaign_halflings",
+  "name": "No Place Like Home",
+  "description": "Halfling campaign: defend home and hearth across three wars.",
+  "playerRace": "halflings",
+  "scenarios": [
+    "two_kingdoms",
+    "three_realms",
+    "siege_of_the_capital"
+  ],
+  "carryOver": {
+    "heroes": 1,
+    "maxLevel": 0
+  }
+}
