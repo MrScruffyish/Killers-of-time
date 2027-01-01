@@ -182,6 +182,13 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
     side->addWidget(m_heroInfo);
     m_levelUp = new QPushButton(tr("Level up: choose a trait"), this);
     m_levelUp->setObjectName("levelUpButton");
+    {
+        QFont f = m_levelUp->font();
+        f.setPointSizeF(std::max(f.pointSizeF() + 2.0, 13.0));
+        f.setBold(true);
+        m_levelUp->setFont(f);
+        m_levelUp->setMinimumHeight(40);
+    }
     side->addWidget(m_levelUp);
     m_heroDialog = new HeroDialog(content, this);
     connect(m_heroPanel, &HeroPanel::clicked, this, [this]() {
@@ -275,6 +282,13 @@ GamePage::GamePage(net::LobbyClient* client, const core::ContentRegistry* conten
     connect(m_load, &QAction::triggered, this, &GamePage::loadGame);
     m_endTurn = new QPushButton(tr("End turn"), this);
     m_endTurn->setObjectName("endTurnButton");
+    {
+        QFont f = m_endTurn->font();
+        f.setPointSizeF(std::max(f.pointSizeF() + 3.0, 14.0));
+        f.setBold(true);
+        m_endTurn->setFont(f);
+        m_endTurn->setMinimumHeight(44);
+    }
     m_buildAndBuy->setIcon(art::buttonIcon("build"));
     m_buyAll->setIcon(art::buttonIcon("buy"));
     m_sendUnits->setIcon(art::buttonIcon("wagon"));
@@ -854,6 +868,15 @@ void GamePage::showBattle(bool firstView) {
         return p ? QColor(p->color) : QColor("#6e5a86");  // neutral monsters: a dusky violet
     };
     if (m_view.battle.present) {
+        // Let the hero walk to the enemy on the map before the battle screen appears.
+        if (!firstView && m_centre->currentWidget() != m_battleView) {
+            bool moving = false;
+            for (const ViewHero* h : m_view.myHeroes()) moving = moving || m_map->isAnimating(h->id);
+            if (moving) {
+                QTimer::singleShot(60, this, [this]() { if (m_view.battle.present) showBattle(false); });
+                return;
+            }
+        }
         // A new battle replaces anything waiting on the previous one's animation.
         if (m_resultTimer->isActive()) {
             m_resultTimer->stop();
@@ -1795,8 +1818,8 @@ QString GamePage::describeResult(const QString& type, const QJsonObject& info) c
     // Battle steps are seen on the field; the result comes in its own window.
     if (type == net::msg::battleAction) return QString();
     if (type == net::msg::saveGame) return tr("saved as \"%1\" on the server").arg(info["name"].toString());
-    if (type == net::msg::buyAllUnits) {
-        const int n = info["unitsBought"].toInt();
+    if (type == net::msg::buyAllUnits || (type == net::msg::recruit && info.contains("count"))) {
+        const int n = type == net::msg::recruit ? info["count"].toInt() : info["unitsBought"].toInt();
         return n ? tr("bought %1 units").arg(n) : tr("nothing to buy");
     }
     if (type == net::msg::autoBuild || type == net::msg::buildThenBuy) {

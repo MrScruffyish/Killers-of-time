@@ -128,12 +128,16 @@ private slots:
     }
 
     void otherVictoryConditions() {
-        // Take a town.
+        // Take a town from its starting owner: holding your own capital is not a win.
         VictoryCondition v;
         v.type = VictoryCondition::Type::HoldTown;
-        const TownId target = gs.addTown("Prize", RC("humans"), {8, 8});
+        const TownId target = gs.addTown("Prize", RC("humans"), {8, 8}, b);
         v.town = target;
+        v.defenderTeam = teamB;
+        v.claimerTeam = teamA;
         gs.setVictory(v);
+        QVERIFY(!gameOutcome(gs, reg).over);
+        gs.town(target)->owner = c;  // another player taking it does not end our game
         QVERIFY(!gameOutcome(gs, reg).over);
         gs.town(target)->owner = a;
         QCOMPARE(gameOutcome(gs, reg).winner, teamA);
@@ -143,6 +147,8 @@ private slots:
         QStringList errors;
         QVERIFY2(GameState::fromJson(gs.toJson(reg), reg, &loaded, &errors), qPrintable(errors.join("\n")));
         QCOMPARE(loaded.victory().town, target);
+        QCOMPARE(loaded.victory().defenderTeam, teamB);
+        QCOMPARE(loaded.victory().claimerTeam, teamA);
         // Gold.
         gs.town(target)->owner = PlayerId();
         v = VictoryCondition();

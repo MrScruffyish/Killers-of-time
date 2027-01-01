@@ -76,7 +76,23 @@ Battle::Battle(const GameState& state, const ContentRegistry& content, ArmyId at
             }
             for (const char* stat : {"attack", "defense", "initiative", "battleSpeed", "morale"})
                 if (const int b = veteranBonus(u.stars, QString::fromLatin1(stat), content)) u.veteran.insert(QString::fromLatin1(stat), b);
-            u.pos = Pos{side == 0 ? 0 : hex::kWidth - 1, rows[placed++ % 11]};
+            // Two-hex stacks need both hexes free, so try other rows / a step
+            // inward if their first spot is taken.
+            const int startX = side == 0 ? 0 : hex::kWidth - 1;
+            const int inward = side == 0 ? 1 : -1;
+            bool found = false;
+            for (int off = 0; !found && off < 11; ++off) {
+                const int row = rows[(placed + off) % 11];
+                for (const int dx : {0, inward, 2 * inward}) {
+                    const Pos p{startX + dx, row};
+                    if (!footprintFree(p, side, def->size)) continue;
+                    u.pos = p;
+                    found = true;
+                    break;
+                }
+            }
+            ++placed;
+            if (!found) u.pos = Pos{startX, rows[placed % 11]};
             u.shotsLeft = def->shots;
             u.spellPoints = def->spellPoints;  // full at the start of every battle
             m_units.append(u);
@@ -154,8 +170,22 @@ BattleUnit* Battle::mutableUnit(int id) {
 
 const BattleUnit* Battle::unitAt(Pos h) const {
     for (const BattleUnit& u : m_units)
-        if (u.alive() && u.pos == h) return &u;
+        if (u.alive() && u.hexes().contains(h)) return &u;
     return nullptr;
+}
+
+bool Battle::footprintFree(Pos anchor, int side, int size) const {
+    for (const Pos h : battleFootprint(anchor, side, size))
+        if (!hex::inBounds(h) || m_obstacles.contains(h) || m_wallHp.contains(h) || unitAt(h)) return false;
+    return true;
+}
+
+bool Battle::unitsAdjacent(const BattleUnit& a, const BattleUnit& b) const {
+    return hex::footprintDistance(a.hexes(), b.hexes()) == 1;
+}
+
+int Battle::unitDistance(const BattleUnit& a, const BattleUnit& b) const {
+    return hex::footprintDistance(a.hexes(), b.hexes());
 }
 
 const BattleUnit* Battle::activeUnit() const {
@@ -222,7 +252,7 @@ QString Battle::buildSiegeEngine(QList<BattleEvent>* events) {
     // At the back of the attacker's side, on a free hex.
     for (int y : {5, 4, 6, 3, 7, 2, 8, 1, 9, 0, 10})
         for (int x = 0; x < 3; ++x)
-            if (!blocked(Pos{x, y}) && u.pos == Pos{}) u.pos = Pos{x, y};
+            if (u.pos == Pos{} && footprintFree(Pos{x, y}, u.side, u.def->size)) u.pos = Pos{x, y};
     m_units.append(u);
     m_order.append(u.id);  // it shoots this round already
     m_engineBuilt = true;
@@ -251,11 +281,18 @@ void Battle::towersShoot(QList<BattleEvent>* events) {
 }
 
 QHash<Pos, int> Battle::reachable(const BattleUnit& who) const {
-    // Breadth-first over hexes. Walkers go around stacks and rocks; flyers pass
-    // over them but must land on a free hex.
+    // Breadth-first over anchor hexes. A landing spot is legal only when every
+    // hex of the stack's footprint is free, so two-hex units cannot squeeze into
+    // gaps or cross a one-hex-wide wall. Walkers go around stacks and rocks;
+    // flyers pass over them but must land on a free footprint.
     if (who.def->has(Ability::SiegeEngine)) return {{who.pos, 0}};  // a catapult stays put
     const int speed = std::max(1, who.def->battleSpeed + who.modifier(QStringLiteral("battleSpeed")));
     const bool flying = who.def->has(Ability::Flying);
+    const auto canLand = [&](Pos anchor) {
+        for (const Pos h : battleFootprint(anchor, who.side, who.def->size))
+            if (!hex::inBounds(h) || blockedFor(h, who)) return false;
+        return true;
+    };
     QHash<Pos, int> dist{{who.pos, 0}};
     QQueue<Pos> queue;
     queue.enqueue(who.pos);
@@ -264,21 +301,21 @@ QHash<Pos, int> Battle::reachable(const BattleUnit& who) const {
         const int d = dist.value(p);
         if (d >= speed) continue;
         for (const Pos n : hex::neighbours(p)) {
-            if (dist.contains(n) || (!flying && blockedFor(n, who))) continue;
+            if (dist.contains(n) || (!flying && !canLand(n))) continue;
             dist.insert(n, d + 1);
             queue.enqueue(n);
         }
     }
     QHash<Pos, int> steps;
     for (auto it = dist.cbegin(); it != dist.cend(); ++it)
-        if (it.key() == who.pos || !blockedFor(it.key(), who)) steps.insert(it.key(), it.value());
+        if (canLand(it.key())) steps.insert(it.key(), it.value());
     return steps;
 }
 
 bool Battle::canShoot(const BattleUnit& who) const {
     if (who.def->range <= 0 || who.shotsLeft <= 0) return false;
     for (const BattleUnit& u : m_units)
-        if (u.alive() && u.side != who.side && hex::adjacent(u.pos, who.pos)) return false;
+        if (u.alive() && u.side != who.side && unitsAdjacent(who, u)) return false;
     return true;
 }
 
@@ -289,27 +326,28 @@ int Battle::shootRange(const BattleUnit& who) const {
 }
 
 bool Battle::canShootAt(const BattleUnit& who, const BattleUnit& target) const {
-    return target.alive() && target.side != who.side && canShoot(who) && hex::distance(who.pos, target.pos) <= shootRange(who);
+    return target.alive() && target.side != who.side && canShoot(who) && unitDistance(who, target) <= shootRange(who);
 }
 
 bool Battle::attackHex(const BattleUnit& attacker, const BattleUnit& target, Pos* from) const {
-    if (hex::adjacent(attacker.pos, target.pos)) {
+    const auto touches = [&](Pos anchor) {
+        return hex::footprintDistance(battleFootprint(anchor, attacker.side, attacker.def->size), target.hexes()) == 1;
+    };
+    if (touches(attacker.pos)) {
         *from = attacker.pos;
         return true;
     }
     const QHash<Pos, int> reach = reachable(attacker);
-    bool found = false;
-    int best = 0;
-    for (const Pos n : hex::neighbours(target.pos)) {
-        const auto it = reach.constFind(n);
-        if (it == reach.cend()) continue;
-        if (!found || it.value() < best) {
-            found = true;
-            best = it.value();
-            *from = n;
-        }
-    }
-    return found;
+    QList<Pos> candidates;
+    for (auto it = reach.cbegin(); it != reach.cend(); ++it)
+        if (touches(it.key())) candidates << it.key();
+    if (candidates.isEmpty()) return false;
+    std::sort(candidates.begin(), candidates.end(), [&](Pos a, Pos b) {
+        if (reach.value(a) != reach.value(b)) return reach.value(a) < reach.value(b);
+        return a < b;
+    });
+    *from = candidates.first();
+    return true;
 }
 
 void Battle::strike(BattleUnit& from, BattleUnit& to, BattleEvent::Type type, QList<BattleEvent>* events) {
@@ -358,7 +396,8 @@ QString Battle::act(const BattleAction& action, QList<BattleEvent>* events) {
         if (!target || !target->alive() || target->side == me->side) return QStringLiteral("no enemy to attack");
         Pos from;
         if (action.hasHex) {
-            if (!hex::adjacent(action.hex, target->pos)) return QStringLiteral("that hex is not next to the target");
+            if (hex::footprintDistance(battleFootprint(action.hex, me->side, me->def->size), target->hexes()) != 1)
+                return QStringLiteral("that hex is not next to the target");
             if (action.hex != me->pos && !reachable(*me).contains(action.hex)) return QStringLiteral("cannot reach that hex");
             from = action.hex;
         } else if (!attackHex(*me, *target, &from)) {
@@ -393,7 +432,7 @@ QString Battle::act(const BattleAction& action, QList<BattleEvent>* events) {
         if (!target || !target->alive() || target->side == me->side) return QStringLiteral("no enemy to shoot");
         if (!canShoot(*me)) return QStringLiteral("this stack cannot shoot now");
         if (!canShootAt(*me, *target))
-            return QStringLiteral("out of range (%1 hexes away, range %2)").arg(hex::distance(me->pos, target->pos)).arg(shootRange(*me));
+            return QStringLiteral("out of range (%1 hexes away, range %2)").arg(unitDistance(*me, *target)).arg(shootRange(*me));
         --me->shotsLeft;
         strike(*me, *target, BattleEvent::Type::Shoot, events);
         if (me->def->has(Ability::DoubleAttack) && me->shotsLeft > 0 && target->alive()) {
@@ -512,7 +551,7 @@ QList<BattleUnit*> Battle::spellTargets(const SpellDef& spell, BattleUnit& targe
     QList<BattleUnit*> targets{&target};
     if (spell.area <= 0) return targets;
     for (BattleUnit& u : m_units)
-        if (&u != &target && u.alive() && u.side == target.side && hex::distance(u.pos, target.pos) <= spell.area) targets.append(&u);
+        if (&u != &target && u.alive() && u.side == target.side && unitDistance(u, target) <= spell.area) targets.append(&u);
     return targets;
 }
 
@@ -673,6 +712,7 @@ QJsonObject battleToJson(const Battle& b, int viewerSide) {
         j.insert("maxHp", u.stack.maxHp());
         j.insert("x", u.pos.x);
         j.insert("y", u.pos.y);
+        j.insert("size", u.def->size);
         j.insert("shots", u.shotsLeft);
         if (const int r = b.shootRange(u)) j.insert("range", r);
         if (u.def->spellPoints > 0) j.insert("spellPoints", u.spellPoints);

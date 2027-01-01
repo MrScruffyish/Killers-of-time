@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 
 namespace kot::core::hex {
 
@@ -30,6 +31,13 @@ int distance(Pos a, Pos b) {
 
 bool adjacent(Pos a, Pos b) {
     return distance(a, b) == 1;
+}
+
+int footprintDistance(const QList<Pos>& a, const QList<Pos>& b) {
+    int best = std::numeric_limits<int>::max();
+    for (const Pos x : a)
+        for (const Pos y : b) best = std::min(best, distance(x, y));
+    return best;
 }
 
 }  // namespace kot::core::hex

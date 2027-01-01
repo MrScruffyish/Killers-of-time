@@ -21,14 +21,17 @@ class ContentRegistry;
 // saves: an old save needs the game version that made it). Bump it when the format
 // changes incompatibly. 3: content ids as numbers (with the content checksum).
 // 4: a seat's hash is called gameTokenHash (game tokens, not seat keys).
-inline constexpr int kSaveFormatVersion = 4;
+// 5: campaign chapter state (campaign id/chapter/player/result) so a campaign save loads as a campaign.
+inline constexpr int kSaveFormatVersion = 5;
 
 // How a game is won besides being the last team standing (which always counts).
 struct VictoryCondition {
     // Append new values: the order is also the order of the save-format names.
     enum class Type { Conquest, HoldTown, Gold, Days, SlayMonster, FindArtifact, ExploreMap };
     Type type = Type::Conquest;
-    TownId town;      // HoldTown: whoever owns it wins
+    TownId town;      // HoldTown: claimerTeam takes it from defenderTeam to win
+    TeamId defenderTeam;  // HoldTown: the team that starts with the town (invalid in older saves)
+    TeamId claimerTeam;   // HoldTown: only this team wins by taking the town (invalid = any attacker)
     int amount = 0;   // Gold: first to have this much gold; Days: the game ends after this day;
                       // ExploreMap: percentage of walkable land a team must reveal
     ArmyId targetArmy;   // SlayMonster: the hero-less neutral army that must be destroyed
@@ -86,6 +89,23 @@ public:
     bool hiddenMap() const { return m_hiddenMap; }
     void setHiddenMap(bool on) { m_hiddenMap = on; }
     void setDay(int day) { m_day = day; }
+
+    // Campaign chapter state (empty = not a campaign game). Persisted in saves so a
+    // loaded campaign chapter stays a campaign and can be continued.
+    const QString& campaignId() const { return m_campaignId; }
+    void setCampaignId(const QString& id) { m_campaignId = id; }
+    int campaignChapter() const { return m_campaignChapter; }
+    void setCampaignChapter(int chapter) { m_campaignChapter = chapter; }
+    int campaignChapters() const { return m_campaignChapters; }
+    void setCampaignChapters(int chapters) { m_campaignChapters = chapters; }
+    const QString& campaignName() const { return m_campaignName; }
+    void setCampaignName(const QString& name) { m_campaignName = name; }
+    PlayerId campaignPlayer() const { return m_campaignPlayer; }
+    void setCampaignPlayer(PlayerId player) { m_campaignPlayer = player; }
+    const QString& campaignResult() const { return m_campaignResult; }
+    void setCampaignResult(const QString& result) { m_campaignResult = result; }
+    bool campaignRecorded() const { return m_campaignRecorded; }
+    void setCampaignRecorded(bool recorded) { m_campaignRecorded = recorded; }
 
     GameMap& map() { return m_map; }
     const GameMap& map() const { return m_map; }
@@ -183,6 +203,13 @@ private:
     VictoryCondition m_victory;
     WeekEventId m_weekEvent;
     QJsonArray m_history;
+    QString m_campaignId;
+    int m_campaignChapter = 0;
+    int m_campaignChapters = 0;
+    QString m_campaignName;
+    PlayerId m_campaignPlayer;
+    QString m_campaignResult;
+    bool m_campaignRecorded = false;
     GameMap m_map;
     Rng m_rng;
     std::uint32_t m_nextId = 1;

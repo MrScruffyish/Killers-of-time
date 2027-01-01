@@ -3,6 +3,8 @@
 #include <QList>
 #include <QString>
 
+#include <climits>
+
 #include "core/model/GameState.h"
 #include "core/rules/ArmyRules.h"
 #include "core/rules/Trade.h"
@@ -55,10 +57,25 @@ QList<RecruitOption> recruitOptions(const Town& town, const ContentRegistry& con
 // Pays for `count` units and adds them to `army` (checks resources and room first).
 ActionResult payAndAddUnits(const ContentRegistry& content, Player& player, const UnitDef& unit, int count, Army& army);
 
+// The most units of `unit` that `resources` can pay for, up to `available`. With
+// `useTrade`, spare resources are traded at `tradePercent` efficiency for more units.
+int maxAffordableUnits(const ContentRegistry& content, const ResourceAmounts& resources,
+                       const UnitDef& unit, int available, int tradePercent, bool useTrade);
+
 // Recruits `count` units of `unitId` from the town's dwellings into an army standing
 // in the town (the garrison when `target` is invalid). Pays the unit costs.
 ActionResult recruit(GameState& state, const ContentRegistry& content, TownId town,
                      PlayerId player, UnitTypeId unitId, int count, ArmyId target = {});
+
+// Recruits as many units of `unitId` as the town has and the player can afford,
+// up to `limit`, trading spare resources when `useTrade`. The number bought is
+// reported in `count`.
+struct RecruitResult : ActionResult {
+    int count = 0;
+};
+RecruitResult recruitMax(GameState& state, const ContentRegistry& content, TownId town,
+                         PlayerId player, UnitTypeId unitId, int limit = INT_MAX,
+                         ArmyId target = {}, bool useTrade = false);
 
 // A new week: every dwelling (in towns and on the map) gets the weekly growth of its unit.
 // In a neutral town the garrison grows a little instead (balance neutralTowns).

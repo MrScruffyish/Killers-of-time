@@ -1,4 +1,4 @@
-# Save game format (version 4)
+# Save game format (version 5)
 
 `GameState::toJson()` / `GameState::fromJson()` (`src/core/model/GameStateJson.cpp`).
 Files are written compactly and atomically (`QSaveFile`). Loading checks the
@@ -6,7 +6,7 @@ whole file against the game content and reports every problem; on failure the
 target `GameState` is left unchanged.
 
 Top level fields: `formatVersion`, `day`, `nextId`, `currentIndex`, `map`, `rng`,
-`explored`, `turnOrder`, `players`, `heroes`, `armies`, `towns`, `mapDwellings`, `mines`.
+`explored`, `turnOrder`, `players`, `heroes`, `armies`, `towns`, `mapDwellings`, `mines` (and optionally `campaign`).
 
 - **Ids** are unique across all object kinds (players, heroes, armies, towns, mines).
   Team ids come from the same counter but are shared by the players of a team.
@@ -49,9 +49,15 @@ Only saves of exactly `kSaveFormatVersion` load: there is no conversion of older
 changes incompatibly. History: 1 first format; 2 towns cover 2x2 tiles; 3 content ids
 (units, buildings, resources, ...) are numbers (positions in the content lists), with a
 checksum of the content they belong to; 4 a seat's hash is `gameTokenHash` (game tokens,
-not seat keys).
+not seat keys); 5 campaign chapter state so a loaded campaign save stays a campaign.
 Save files (not scenarios) also have `gameVersion` (the game that saved it) and `savedAt`
 (ISO date and time); both are shown in the load list.
+
+`campaign` (optional): present when the save is a campaign chapter. `id`, `chapter` (0-based
+chapter index), `chapters`, `name`, optional `player` (the human player id whose heroes
+carry over), optional `result` (`won`/`lost` when that chapter ended) and `recorded` (whether
+the chapter result/progress was already saved). On load the server reloads the campaign
+definition/progress by `id` and restores campaign mode, so Continue works after loading.
 
 Heroes may have `spells` (list of spell ids, the spellbook; optional, validated against the content).
 Heroes may have `artifacts` (worn artifact ids; their bonuses are already in `traits`) and
@@ -67,7 +73,7 @@ Story (scenarios, optional): `intro` (told at the start), `events` (each `day`, 
 there if the tile is free)) and `news` (the texts of today's events).
 The save has `difficulty` (the overall level); players may have `incomePercent` and `growthPercent` (difficulty bonuses) and `townlessSince` (the day the player lost his last town; 7 days later he is out).
 Army stacks may have `experience` (average per unit, veterancy).
-`victory` (optional; default conquest): `type` `town` (with `town`: whoever owns it wins), `gold` (`amount`: first to that much gold), `days` (`amount`: after that day the team with the most towns wins, none on a tie), `slayMonster` (`army`: the id of the hero-less neutral army to destroy; `slayerTeam`, once it has been destroyed, is the winning team), `findArtifact` (`artifact`: the artifact a hero must carry, worn or in his backpack), `exploreMap` (`amount`: percentage of walkable land a team must reveal; inactive when `hiddenMap` is off). The target army may be absent in a finished save (it was slain). Last team standing always wins too.
+`victory` (optional; default conquest): `type` `town` (with `town`: `claimerTeam` takes it from `defenderTeam` to win; `defenderTeam` and `claimerTeam` are optional for older saves), `gold` (`amount`: first to that much gold), `days` (`amount`: after that day the team with the most towns wins, none on a tie), `slayMonster` (`army`: the id of the hero-less neutral army to destroy; `slayerTeam`, once it has been destroyed, is the winning team), `findArtifact` (`artifact`: the artifact a hero must carry, worn or in his backpack), `exploreMap` (`amount`: percentage of walkable land a team must reveal; inactive when `hiddenMap` is off). The target army may be absent in a finished save (it was slain). Last team standing always wins too.
 `weekEvent` (optional): this week's event id.
 `fogOfWar: false` (optional): no fog of war, explored land stays in sight. `defeat` (optional, default `week`): when a player is out, `week` (7 days without a town), `town` (at once with his last town) or `all` (no towns and no heroes). `hiddenMap: false` (optional): the map was revealed at the start (places on explored land are always known).
 Heroes may have `inBoat: true` (sailing) and `destination: [x, y]` (the target of a move that ran out of movement; cleared on arrival).

@@ -29,7 +29,7 @@ struct BattleUnit {
     int armyIndex = 0;   // index of the stack in its army
     const UnitDef* def = nullptr;
     UnitStack stack;
-    Pos pos;             // hex
+    Pos pos;             // anchor hex (size 2 units also occupy the hex beside it)
     int shotsLeft = 0;
     int spellPoints = 0;      // the stack's own pool (units with spells)
     bool retaliated = false;  // this round
@@ -43,6 +43,7 @@ struct BattleUnit {
     int specialtyAttack = 0, specialtyDefense = 0;  // the hero's specialty for this unit
 
     bool alive() const { return !stack.isEliminated(); }
+    QList<Pos> hexes() const { return battleFootprint(pos, side, def ? def->size : 1); }
     int modifier(const QString& stat) const;  // spells and veterancy together
 };
 
@@ -78,6 +79,7 @@ struct BattleEvent {
 // Each round every living stack acts once, by initiative, then battle speed, the
 // attacker first on ties. The active stack can:
 //   - Move: to a free hex within its battle speed (steps around other stacks),
+//     two-hex units need both of their hexes free and move around obstacles,
 //   - Attack: an enemy it can reach (moves next to it first); the target strikes
 //     back once per round,
 //   - Shoot: ranged units with shots left, when no enemy stands next to them;
@@ -159,6 +161,10 @@ public:
     QString buildSiegeEngine(QList<BattleEvent>* events = nullptr);
     // Does `hex` stop this unit? Rocks, stacks and standing walls; defenders pass their gate.
     bool blockedFor(Pos hex, const BattleUnit& unit) const;
+    // Footprint geometry: two stacks touch when any of their hexes are adjacent;
+    // their distance is the nearest hex-to-hex distance.
+    bool unitsAdjacent(const BattleUnit& a, const BattleUnit& b) const;
+    int unitDistance(const BattleUnit& a, const BattleUnit& b) const;
     TerrainId terrain() const { return m_terrain; }  // the ground (defender's tile), for the picture
     const QList<Pos>& obstacles() const { return m_obstacles; }
     bool blocked(Pos hex) const { return m_obstacles.contains(hex) || m_wallHp.contains(hex) || unitAt(hex); }
@@ -198,6 +204,7 @@ private:
     bool chance(int percent);
     void advance(QList<BattleEvent>* events);
     void settle(QList<BattleEvent>* events);  // the next stack that can act
+    bool footprintFree(Pos anchor, int side, int size) const;
     bool ignoresMorale(const BattleUnit& u) const;
     int moraleOf(const BattleUnit& u) const;  // hero morale + veterancy
     void checkOver();

@@ -40,7 +40,7 @@ double spellValue(const Battle& b, const SpellDef& spell, int power, const Battl
     QList<const BattleUnit*> hit{&target};
     if (spell.area > 0)
         for (const BattleUnit& u : b.units())
-            if (&u != &target && u.alive() && u.side == target.side && hex::distance(u.pos, target.pos) <= spell.area) hit.append(&u);
+            if (&u != &target && u.alive() && u.side == target.side && b.unitDistance(u, target) <= spell.area) hit.append(&u);
     double value = 0;
     for (const SpellEffect& e : spell.effects) {
         const int strength = effectStrength(e, power);
@@ -212,8 +212,9 @@ BattleAction chooseBattleAction(const Battle& b) {
         for (const Pos p : hexes) {
             int nearest = 1 << 30;
             bool inRange = false;
+            const QList<Pos> fp = battleFootprint(p, me->side, me->def->size);
             for (const BattleUnit* e : enemies) {
-                const int d = hex::distance(p, e->pos);
+                const int d = hex::footprintDistance(fp, e->hexes());
                 nearest = std::min(nearest, d);
                 inRange = inRange || d <= range;
             }
@@ -270,8 +271,9 @@ BattleAction chooseBattleAction(const Battle& b) {
     QList<Pos> hexes = reach.keys();
     std::sort(hexes.begin(), hexes.end());
     for (const Pos p : hexes) {
+        const QList<Pos> fp = battleFootprint(p, me->side, me->def->size);
         int d = 1 << 30;
-        for (const BattleUnit* e : enemies) d = std::min(d, hex::distance(p, e->pos));
+        for (const BattleUnit* e : enemies) d = std::min(d, hex::footprintDistance(fp, e->hexes()));
         if (d < bestDistance) {
             bestDistance = d;
             best = p;

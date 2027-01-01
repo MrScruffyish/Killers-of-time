@@ -9,6 +9,7 @@
   "damageMax": 74,
   "maxHp": 280,
   "battleSpeed": 11,
+  "size": 2,
   "weeklyGrowth": 1,
   "cost": {
     "gold": 5600,

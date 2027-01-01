@@ -4,6 +4,7 @@
 #include "core/model/Entities.h"
 
 #include <QJsonArray>
+#include <algorithm>
 
 namespace kot::client {
 
@@ -23,7 +24,7 @@ const ViewBattleUnit* ViewBattle::unit(int id) const {
 
 const ViewBattleUnit* ViewBattle::unitAt(core::Pos h) const {
     for (const ViewBattleUnit& u : units)
-        if (u.hex == h) return &u;
+        if (u.hexes().contains(h)) return &u;
     return nullptr;
 }
 
@@ -297,6 +298,7 @@ bool parseGameView(const QJsonObject& json, GameView* out, QString* error) {
             bu.retaliated = u.value("retaliated").toBool();
             bu.stars = u.value("stars").toInt();
             bu.range = u.value("range").toInt();
+            bu.size = std::clamp(u.value("size").toInt(1), 1, 2);
             vb.units.append(bu);
         }
         for (const QJsonValue& h : b.value("reachable").toArray())

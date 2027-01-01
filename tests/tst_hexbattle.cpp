@@ -530,6 +530,130 @@ private slots:
         QVERIFY(j["canShoot"].toBool());
         QVERIFY(!j["reachable"].toArray().isEmpty());
     }
+
+    void twoHexUnitsOccupyBothHexesAndFriendsMoveAround() {
+        add("earth_titan", 1);   // size 2, walker, speed 7
+        add("militia", 5);       // size 1, starts at (0, 3)
+        const ArmyId m = monsters("pikeman", 5);
+        Battle b(gs, reg, mine(), m, 1);
+        const BattleUnit* titan = b.unit(1);
+        const BattleUnit* militia = b.unit(2);
+        QCOMPARE(titan->def->size, 2);
+        QCOMPARE(militia->def->size, 1);
+        QCOMPARE(titan->pos, (Pos{0, 5}));
+        QCOMPARE(b.unitAt({0, 5}), titan);
+        QCOMPARE(b.unitAt({1, 5}), titan);
+        QVERIFY(b.blocked({1, 5}));
+        QVERIFY(b.blockedFor({1, 5}, *militia));
+        QVERIFY(!b.blockedFor({1, 5}, *titan));  // its own body is not an obstacle
+
+        const QHash<Pos, int> reach = b.reachable(*militia);
+        for (auto it = reach.cbegin(); it != reach.cend(); ++it) {
+            QVERIFY(it.key() != (Pos{0, 5}) && it.key() != (Pos{1, 5}));
+            QVERIFY(!b.blockedFor(it.key(), *militia));
+        }
+        QVERIFY(reach.contains({2, 5}));  // it gets past by going around
+        // The big stack can only land where both of its hexes are free.
+        const QHash<Pos, int> bigReach = b.reachable(*titan);
+        QVERIFY(bigReach.contains({1, 4}));
+        for (auto it = bigReach.cbegin(); it != bigReach.cend(); ++it)
+            for (const Pos h : battleFootprint(it.key(), titan->side, 2))
+                QVERIFY2(!b.blockedFor(h, *titan), qPrintable(QStringLiteral("%1,%2").arg(h.x).arg(h.y)));
+    }
+
+    void twoHexDefendersAndProtocolCarryTheFootprint() {
+        add("militia", 5);
+        const ArmyId m = monsters("earth_titan", 1);
+        Battle b(gs, reg, mine(), m, 1);
+        const BattleUnit* titan = b.unit(2);
+        QCOMPARE(titan->pos, (Pos{14, 5}));
+        QCOMPARE(b.unitAt({14, 5}), titan);
+        QCOMPARE(b.unitAt({13, 5}), titan);
+        const QJsonArray us = battleToJson(b, 0)["units"].toArray();
+        QCOMPARE(us.at(0).toObject().value("size").toInt(), 1);
+        QCOMPARE(us.at(1).toObject().value("size").toInt(), 2);
+        QCOMPARE(us.at(1).toObject().value("x").toInt(), 14);
+        QCOMPARE(us.at(1).toObject().value("y").toInt(), 5);
+    }
+
+    void twoHexUnitsAffectShootingAndSpellRange() {
+        add("earth_titan", 1);
+        const ArmyId m = monsters("archer", 5);
+        Battle b(gs, reg, mine(), m, 1);
+        QVERIFY(b.canShoot(*b.unit(2)));
+        QCOMPARE(b.unitDistance(*b.unit(1), *b.unit(2)), 13);  // nearest hex, not anchor
+
+        // Nearest-hex geometry decides both shooting and area spells.
+        BattleUnit big = *b.unit(1), small = *b.unit(2);
+        big.pos = {9, 5};    // (9,5)+(10,5)
+        small.pos = {12, 5};
+        QCOMPARE(b.unitDistance(big, small), 2);
+        QVERIFY(!b.unitsAdjacent(big, small));
+        big.pos = {10, 5};   // (10,5)+(11,5)
+        QCOMPARE(b.unitDistance(big, small), 1);
+        QVERIFY(b.unitsAdjacent(big, small));
+        BattleUnit one = big;
+        one.def = reg.unit(U("militia"));
+        QCOMPARE(b.unitDistance(one, small), 2);  // a 1-hex stack at the same anchor
+        QVERIFY(!b.unitsAdjacent(one, small));
+
+        // Walking the real titan up to the archer stops the archer from shooting.
+        int guard = 0;
+        while (!b.isOver() && guard++ < 12 && !b.unitsAdjacent(*b.unit(1), *b.unit(2))) {
+            if (b.activeUnit()->side == 1) {
+                QVERIFY(b.act(defend()).isEmpty());
+                continue;
+            }
+            const QHash<Pos, int> reach = b.reachable(*b.unit(1));
+            Pos best = b.unit(1)->pos;
+            for (auto it = reach.cbegin(); it != reach.cend(); ++it)
+                if (it.key().y == 5 && it.key().x > best.x) best = it.key();
+            if (best == b.unit(1)->pos) break;
+            QVERIFY2(b.act(move(best)).isEmpty(), "move failed");
+        }
+        QVERIFY(b.unitsAdjacent(*b.unit(1), *b.unit(2)));
+        QVERIFY(!b.canShoot(*b.unit(2)));
+    }
+
+    void twoHexStacksAttackAndMoveWithTheirFootprint() {
+        add("earth_titan", 1);
+        const ArmyId m = monsters("militia", 5);
+        Battle b(gs, reg, mine(), m, 1);
+        QCOMPARE(b.activeUnit()->id, 1);  // titan acts first
+        // A reachable anchor whose body still does not touch the enemy is refused.
+        BattleAction bad = attack(2);
+        bad.hex = {1, 4};
+        bad.hasHex = true;
+        QVERIFY(b.reachable(*b.unit(1)).contains(bad.hex));
+        QVERIFY(!b.act(bad).isEmpty());
+
+        // Walk the titan up until it can reach the enemy with its footprint, then attack.
+        int guard = 0;
+        while (!b.isOver() && guard++ < 12) {
+            if (b.activeUnit()->side == 1) {
+                QVERIFY(b.act(defend()).isEmpty());
+                continue;
+            }
+            // Attack as soon as a footprint-adjacent anchor is reachable.
+            Pos from;
+            if (b.attackHex(*b.unit(1), *b.unit(2), &from)) {
+                QVERIFY2(b.act(attack(2)).isEmpty(), "titan should reach the enemy");
+                break;
+            }
+            const QHash<Pos, int> reach = b.reachable(*b.unit(1));
+            Pos best = b.unit(1)->pos;
+            for (auto it = reach.cbegin(); it != reach.cend(); ++it)
+                if (it.key().y == 5 && it.key().x > best.x) best = it.key();
+            if (best == b.unit(1)->pos) break;
+            QVERIFY2(b.act(move(best)).isEmpty(), "move failed");
+        }
+        const BattleUnit* titan = b.unit(1);
+        const BattleUnit* foe = b.unit(2);
+        QCOMPARE(hex::footprintDistance(titan->hexes(), foe->hexes()), 1);
+        QVERIFY2(!b.blockedFor(titan->hexes().value(1), *titan), "titan's own footprint must not block it");
+        QVERIFY(b.blockedFor(titan->hexes().value(1), *foe));
+        QCOMPARE(b.unitAt(titan->hexes().value(1)), titan);
+    }
 };
 
 QTEST_GUILESS_MAIN(TstHexBattle)

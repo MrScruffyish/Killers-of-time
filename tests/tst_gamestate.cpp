@@ -169,6 +169,35 @@ private slots:
         QCOMPARE(loaded.toJson(reg), original.toJson(reg));
     }
 
+    void campaignRoundTrip() {
+        GameState original = makeState();
+        original.setCampaignId(QStringLiteral("campaign_ashborn"));
+        original.setCampaignChapter(1);
+        original.setCampaignChapters(3);
+        original.setCampaignName(QStringLiteral("Ashes of Conquest"));
+        original.setCampaignPlayer(original.turnOrder().first());
+        original.setCampaignResult(QStringLiteral("won"));
+        original.setCampaignRecorded(true);
+        const QJsonObject json = original.toJson(reg);
+        const QJsonObject c = json["campaign"].toObject();
+        QCOMPARE(c["id"].toString(), QStringLiteral("campaign_ashborn"));
+        QCOMPARE(c["chapter"].toInt(), 1);
+        QCOMPARE(c["chapters"].toInt(), 3);
+        QCOMPARE(c["player"].toInt(), int(original.turnOrder().first().value()));
+        QCOMPARE(c["result"].toString(), QStringLiteral("won"));
+        QVERIFY(c["recorded"].toBool());
+        GameState loaded;
+        QStringList errors;
+        QVERIFY2(GameState::fromJson(json, reg, &loaded, &errors), qPrintable(errors.join("\n")));
+        QCOMPARE(loaded.campaignId(), QStringLiteral("campaign_ashborn"));
+        QCOMPARE(loaded.campaignChapter(), 1);
+        QCOMPARE(loaded.campaignChapters(), 3);
+        QCOMPARE(loaded.campaignName(), QStringLiteral("Ashes of Conquest"));
+        QCOMPARE(loaded.campaignPlayer(), original.turnOrder().first());
+        QCOMPARE(loaded.campaignResult(), QStringLiteral("won"));
+        QVERIFY(loaded.campaignRecorded());
+    }
+
     void loadMissingFile() {
         GameState out;
         QStringList errors;
@@ -197,8 +226,9 @@ private slots:
 
     void rejectsUnsupportedVersion() {
         GameState gs = makeState();
-        expectLoadError(edited(gs, "\"formatVersion\":4", "\"formatVersion\":99"), "saved by another version of the game");
-        expectLoadError(edited(gs, "\"formatVersion\":4", "\"formatVersion\":2"), "saved by another version of the game");  // older too
+        const QString v = QStringLiteral("\"formatVersion\":%1").arg(kSaveFormatVersion);
+        expectLoadError(edited(gs, v, "\"formatVersion\":99"), "saved by another version of the game");
+        expectLoadError(edited(gs, v, "\"formatVersion\":2"), "saved by another version of the game");  // older too
     }
 
     void saveFilesCarryVersionAndListInfo() {
@@ -218,7 +248,7 @@ private slots:
         // A broken one says why.
         QFile f(dir.filePath("broken.json"));
         QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write(QJsonDocument(edited(gs, "\"formatVersion\":4", "\"formatVersion\":7")).toJson());
+        f.write(QJsonDocument(edited(gs, QStringLiteral("\"formatVersion\":%1").arg(kSaveFormatVersion), "\"formatVersion\":99")).toJson());
         f.close();
         info = inspectSave(dir.filePath("broken.json"), reg);
         QCOMPARE(info.status, SaveInfo::Status::Incompatible);

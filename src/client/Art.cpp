@@ -545,12 +545,18 @@ void drawBattleFigureNow(QPainter& p, const QPointF& c, double r, const QColor& 
     base.setColorAt(0, side.lighter(150));
     base.setColorAt(1, side.darker(150));
     p.setBrush(base);
-    p.setPen(QPen(active ? QColor("#ffd84a") : target ? QColor("#ff3030") : QColor(20, 12, 4, 220), active || target ? std::max(2.0, r * 0.1) : 1.5));
+    // Same base colour for the stand and its ring (a different shade), so a blue
+    // army never gets a confusing red rim.
+    const QColor ring = active ? side.lighter(220) : target ? side.lighter(170) : side.darker(180);
+    p.setPen(QPen(ring, active || target ? std::max(2.0, r * 0.1) : 1.5));
     p.drawEllipse(bc, r * 0.7, r * 0.26);
-    if (active) {  // a soft glow around the one acting
+    if (active) {  // a soft glow around the one acting, in the same colour
+        QColor glowC = side.lighter(200);
+        glowC.setAlpha(110);
         QRadialGradient glow(bc, r * 1.1);
-        glow.setColorAt(0, QColor(255, 216, 74, 90));
-        glow.setColorAt(1, QColor(255, 216, 74, 0));
+        glow.setColorAt(0, glowC);
+        glowC.setAlpha(0);
+        glow.setColorAt(1, glowC);
         p.setPen(Qt::NoPen);
         p.setBrush(glow);
         p.drawEllipse(bc, r * 1.1, r * 0.5);

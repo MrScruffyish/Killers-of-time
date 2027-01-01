@@ -205,6 +205,10 @@ bool MapView::isFollowingWalk(int heroId) const {
     return it != m_walks.cend() && it->follow;
 }
 
+bool MapView::isAnimating(int heroId) const {
+    return m_walks.contains(heroId);
+}
+
 QPointF MapView::walkTile(const Walk& walk) {
     if (walk.steps.isEmpty()) return {};
     if (walk.steps.size() == 1) return {walk.steps.first().x + 0.5, walk.steps.first().y + 0.5};
@@ -738,23 +742,37 @@ void MapView::paintShade(QPainter& p) {
     const int x0 = hx / m_tile, y0 = vy / m_tile;
     const int x1 = std::min(m_view.width - 1, (hx + paintSize().width()) / m_tile);
     const int y1 = std::min(m_view.height - 1, (vy + paintSize().height()) / m_tile);
-    // Out of sight: dimmed, with soft edges (one pixel per tile, scaled up smoothly;
-    // pixel centres sit on tile centres).
+    // Out of sight but known: cloudy, like fog of war, with soft edges (one pixel per
+    // tile, scaled up smoothly; pixel centres sit on tile centres).
     {
         const int gx0 = x0 - 1, gy0 = y0 - 1, gw = x1 - x0 + 3, gh = y1 - y0 + 3;
-        QImage dim(gw, gh, QImage::Format_ARGB32_Premultiplied);
+        QImage mask(gw, gh, QImage::Format_ARGB32_Premultiplied);
         for (int gy = 0; gy < gh; ++gy)
             for (int gx = 0; gx < gw; ++gx) {
                 const core::Pos t{gx0 + gx, gy0 + gy};
                 const core::Pos c{std::clamp(t.x, 0, m_view.width - 1), std::clamp(t.y, 0, m_view.height - 1)};
                 const bool dark = terrainAt(c.x, c.y) >= 0 && !m_view.inSight(c);
-                dim.setPixel(gx, gy, dark ? qPremultiply(qRgba(12, 14, 32, kUnseenShadeAlpha)) : 0);
+                mask.setPixel(gx, gy, dark ? qPremultiply(qRgba(18, 20, 40, kUnseenShadeAlpha)) : 0);
             }
+        const QRect origin = tileRect({gx0, gy0});
+        const QRect dest(origin.left() + m_tile / 2, origin.top() + m_tile / 2, (gw - 1) * m_tile, (gh - 1) * m_tile);
         p.save();
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-        const QRect origin = tileRect({gx0, gy0});
-        p.drawImage(QRectF(origin.left() + m_tile / 2.0, origin.top() + m_tile / 2.0, (gw - 1) * double(m_tile), (gh - 1) * double(m_tile)),
-                    dim, QRectF(0.5, 0.5, gw - 1, gh - 1));
+        // Dim the remembered land a bit so the clouds read as "not in sight".
+        p.drawImage(QRectF(dest), mask, QRectF(0.5, 0.5, gw - 1, gh - 1));
+        // Then lay clouds over it, using the same soft mask.
+        QImage clouds(dest.size(), QImage::Format_ARGB32_Premultiplied);
+        clouds.fill(Qt::transparent);
+        {
+            QPainter cp(&clouds);
+            QBrush fog(art::fogTexture());
+            // Align to map coordinates so neighbouring chunks match.
+            fog.setTransform(QTransform::fromTranslate(-dest.left() * 0.6, -dest.top() * 0.6));
+            cp.fillRect(clouds.rect(), fog);
+            cp.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            cp.drawImage(clouds.rect(), mask, QRectF(0.5, 0.5, gw - 1, gh - 1));
+        }
+        p.drawImage(dest.topLeft(), clouds);
         p.restore();
     }
 }

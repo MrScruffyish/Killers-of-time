@@ -77,28 +77,15 @@ BuyReport buyAllUnits(GameState& state, const ContentRegistry& content, PlayerId
         for (const RecruitOption& option : options) {
             const UnitDef* unit = content.unit(option.unitId);
             if (!unit || option.available <= 0) continue;
-            int affordable = option.available;
-            for (const auto [r, amount] : unit->cost) affordable = std::min(affordable, player->resources.value(r) / amount);
-            if (useTrade && affordable < option.available) {
-                // The most units a trade can still make affordable (binary search).
-                const int eff = tradeEfficiency(state, content, playerId);
-                const auto costOf = [&](int n) {
-                    ResourceAmounts c;
-                    for (const auto [r, amount] : unit->cost) c[r] = amount * n;
-                    return c;
-                };
-                int lo = affordable, hi = option.available;
-                while (lo < hi) {
-                    const int mid = (lo + hi + 1) / 2;
-                    if (planTradeFor(content, player->resources, costOf(mid), eff)) lo = mid;
-                    else hi = mid - 1;
-                }
-                if (lo > affordable) {
-                    applyTradeSteps(player->resources, *planTradeFor(content, player->resources, costOf(lo), eff));
-                    affordable = lo;
-                }
-            }
+            const int affordable = maxAffordableUnits(content, player->resources, *unit, option.available,
+                                                      tradeEfficiency(state, content, playerId), useTrade);
             if (affordable <= 0) continue;
+            if (useTrade) {
+                ResourceAmounts cost;
+                for (const auto [r, amount] : unit->cost) cost[r] = amount * affordable;
+                if (const auto plan = planTradeFor(content, player->resources, cost, tradeEfficiency(state, content, playerId)))
+                    applyTradeSteps(player->resources, *plan);
+            }
             if (recruit(state, content, townId, playerId, option.unitId, affordable).ok) {
                 report.unitsBought += affordable;
                 for (const auto [r, amount] : unit->cost) report.spent[r] += amount * affordable;

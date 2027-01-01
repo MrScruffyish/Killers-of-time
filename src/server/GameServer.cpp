@@ -638,6 +638,7 @@ bool GameServer::loadSaveFile(const QString& path, QString* error) {
         return false;
     }
     m_session = std::make_unique<GameSession>(*m_content);
+    m_session->setCampaignDir(m_saveDir);
     m_session->startFromState(std::move(state));
     m_lastAutosaveDay = m_session->state().day();
     m_gameStamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));

@@ -105,7 +105,7 @@ When the game is over every command is refused with code `game_over`.
 | `end_turn` | | `day`, `newDay`. AI players then play their turns on the server (with these same commands); the game waits at the turn of a human who is away. |
 | `move_hero` | `hero`, `x`, `y` | `arrived`, `stepsTaken`, `movementSpent`, `capturedMine` / `capturedTown` / `capturedDwelling`; after an attack also `battles` (list, see below) and `heroKilled`; `visitedSite` (`site`, `result`: what the hero got), `foundResources`, `foundArtifacts` (of those, `stowedArtifacts` went to the backpack because their place was taken), `learnedSpells` when that happened; `chestOffer` (`chest`, `hero`, `gold`, `experience`) when he walked onto a treasure chest (answer with `answer_chest`; the chest stays until then); `ambushed: true` when a zone of control stopped the hero and the armies there attacked; `spotted: true` when he stopped because a hostile army came into sight that was not visible when he set out; `joinOffer` (`army`, `hero`, `units`: `unit`, `count`; `cost`: gold, balance `battle.joinCostPercent` of their recruit price) when much weaker neutral monsters (balance `battle.joinStrengthRatio`) would rather join him: the hero stopped next to them, answer with `answer_join` (computer players pay when they can (`joined`), else they fight). A move that runs out of movement keeps the target as the hero's `destination` (own heroes in the view: `destination: [x, y]`) |
 | `build` | `town`, `building`, `useTrade`? | `trades` (the exchanges made) |
-| `recruit` | `town`, `unit`, `count`, `army`? | |
+| `recruit` | `town`, `unit`, `count`, `army`?, `max`?, `useTrade`? (with `max`: buy up to `count`, as many as resources allow, trading spare resources when `useTrade`; `count` on success) | |
 | `recruit_at_dwelling` | `dwelling`, `count`, `army` | |
 | `hire_hero` | `town`, `hero` (template id), `useTrade`? | `hero` (id); a tavern hires out one hero a week (own towns in the view: `hiredThisWeek`) |
 | `trade` | `give`, `amount`, `get` | |
@@ -173,8 +173,8 @@ once by the battle AI and `move_hero` returns the reports.
 
 `battle` in the view: `width`, `height`, `round`, `active` (unit id), `yourSide` (0 attacker,
 1 defender), `sides` (`owner`, `hero`), `units` (`id`, `side`, `unit`, `count`, `frontHp`, `maxHp`,
-`x`, `y` (hex, odd-r offset), `shots`, `retaliated`), `modifiers` (spell effects: `stat`, `amount`, `rounds`)), `hero` (yours only: `spellPoints`, `hasCast`, `spells` [`id`, `target`, `cost`, `castable`]), and for the active stack `reachable`
-(`[[x, y], ...]`), `attackable` (enemy ids it can reach), `shootable` (enemy ids in its range), `canShoot`, `canWait`, `canRetreat`; `obstacles` (rock hexes); `terrain` (the ground, for the picture); in a siege `siege` (`level`, `walls`: [x, y, hp], `wallMaxHp`, `gate`, `towers`, `engineBuilt`, `canBuildEngine`); ranged units have `range` (hexes). Events may also be `wait`, `morale` (extra action), `falter` (bad morale), `retreat`; strikes may have `lucky: true`.
+`x`, `y` (anchor hex, odd-r offset), `size` (1 or 2; a size-2 unit also occupies the hex to its right on side 0 or left on side 1), `shots`, `retaliated`), `modifiers` (spell effects: `stat`, `amount`, `rounds`)), `hero` (yours only: `spellPoints`, `hasCast`, `spells` [`id`, `target`, `cost`, `castable`]), and for the active stack `reachable`
+(`[[x, y], ...]`, anchor hexes for a two-hex stack), `attackable` (enemy ids it can reach), `shootable` (enemy ids in its range), `canShoot`, `canWait`, `canRetreat`; `obstacles` (rock hexes); `terrain` (the ground, for the picture); in a siege `siege` (`level`, `walls`: [x, y, hp], `wallMaxHp`, `gate`, `towers`, `engineBuilt`, `canBuildEngine`); ranged units have `range` (hexes). Events may also be `wait`, `morale` (extra action), `falter` (bad morale), `retreat`; strikes may have `lucky: true`.
 
 | Type | Fields | `info` on success |
 |---|---|---|

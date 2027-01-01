@@ -87,8 +87,16 @@ GameOutcome gameOutcome(const GameState& state, const ContentRegistry& content) 
     switch (v.type) {
     case VictoryCondition::Type::HoldTown:
         if (const Town* t = state.town(v.town); t && t->owner.isValid()) {
-            o.over = true;
-            o.winner = state.teamOf(t->owner);
+            const TeamId holder = state.teamOf(t->owner);
+            // The starting owner holding his own capital is not a win, and neither is
+            // another AI taking it: the player's goal is to take the capital himself
+            // (or be the last team standing).
+            const bool taken = !v.defenderTeam.isValid() || holder != v.defenderTeam;
+            const bool claimed = !v.claimerTeam.isValid() || holder == v.claimerTeam;
+            if (taken && claimed) {
+                o.over = true;
+                o.winner = holder;
+            }
         }
         break;
     case VictoryCondition::Type::Gold:

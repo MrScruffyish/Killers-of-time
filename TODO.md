@@ -6,6 +6,65 @@ for the user to build and run (simple changes need none); one test run resolves 
 line waiting for it, and the agent then removes them.
 
 ## TODO
+104. Starting a "take the capital" chapter (such as chapter 3 of Ashes of Conquest) ended the
+    game on day 1 with "Your team has lost", and later an AI capturing the target capital on
+    day 29 ended the player's game before he ever met an opponent. Record `defenderTeam` and
+    `claimerTeam` (both optional in saves) in `VictoryCondition` for `HoldTown`: the human
+    player must take the capital from its starting owner, while an AI capturing it just changes
+    who defends it; defeating everyone still wins.
+
+104.1 **MANUAL**: run `cmake --build build && ctest --test-dir build --output-on-failure`;
+    `tst_victory::otherVictoryConditions`, `tst_scenario::capitalGoalStartsUnwon` and
+    `tst_campaign::theGreatWarStarts` cover the goal. On screen, start chapter 3 of
+    Ashes of Conquest: day 1 should play normally, an AI taking Player 2's capital should not
+    end the game, and taking it yourself should win.
+
+103. Loading a campaign save lost the campaign context: the loaded game behaved like a normal
+    game, so the host got no Continue button after winning and `continue_campaign` did nothing.
+    Bumped the save format to 5 (including the shipped scenario files), persisted campaign
+    chapter state in `GameState`, restored it in `GameSession::startFromState()`, and bumped the
+    game version to 0.3.1. `playtest.sh` now logs the game version beside the commit, refreshes
+    generated art when content changed, and `make play` builds with `KOT_BUILD_TESTS=OFF`.
+
+103.1 **MANUAL**: run `cmake --build build && ctest --test-dir build --output-on-failure`;
+    `tst_gamestate::campaignRoundTrip` and `tst_session::loadedCampaignSaveKeepsCampaignContext`
+    cover the save fields and the loaded campaign view. On screen (a 0.3.1 build), load a
+    campaign save and win as host: Continue should appear and start the next chapter.
+
+102. The Recruit button in the town's build/recruit window asked for the full dwelling stock,
+    which failed whenever the player could not afford all of it. Let it buy as many units as
+    you can afford (up to the chosen count, no trading) and say how many were bought. The "Buy
+    all units here" button below still trades spare resources if needed.
+
+102.1 **MANUAL**: run `cmake --build build && ctest --test-dir build --output-on-failure`;
+    `tst_towns::recruitMaxBuysAsManyAsPossible`, `tst_session::recruitMaxBuysWhatIsAffordable`
+    and `tst_clientsmoke::recruitButtonBuysAsManyAsPossible` cover the button and the command.
+    On screen, open a town with fewer gold than the waiting stack costs and press Recruit.
+
+101. In battle, an attack that included a move played the blow from the attacker's old
+    hex (lunge forward and back) and slid the stack to the strike hex only afterwards.
+    Play the move first and strike from its new hex.
+
+101.1 **MANUAL**: run `cmake --build build && ctest --test-dir build --output-on-failure`;
+    `tst_clientsmoke::moveIntoMeleePlaysBeforeTheBlow` covers the move-then-blow sequence.
+    On screen, click an enemy from afar and check the stack walks up first, then strikes.
+
+100. A finished campaign showed "Chapter N+1 of N" in the browser's progress column and
+    offered Continue; show "Completed" in the progress and details instead and disable Continue.
+
+100.1 **MANUAL**: run `cmake --build build && ctest --test-dir build --output-on-failure`;
+    `tst_clientsmoke::completedCampaignSaysSoInProgress` covers the progress text and buttons.
+
+99. Large creatures should occupy two hexes in battle, with all it entails: harder to move,
+    friends have to move around them, and melee, shooting and spells use the whole footprint.
+    Add `"size": 2` to wide units, two-hex occupancy/movement/attack rules, protocol/client
+    rendering and click handling.
+
+99.1 **MANUAL**: run `cmake --build build && ctest --test-dir build --output-on-failure`;
+    core, content, view-model and client-smoke tests cover footprints, routing, combat and
+    clicks. On screen, fight with a wide unit (e.g. Earth Titan or Green Dragon) and check
+    both hexes are occupied, highlighted and clickable, and that friends move around it.
+
 98. Starting a campaign with `playtest.sh` can show messed-up graphics (random parts drawn repeatedly on screen). Reproduce, find the cause, and fix.
 
 97. When winning and leveling up, I close the "go to next scenario" window and then level up my hero. then there is no way of going to next scenario. leveling up should always be mandatory and forced to be done first, before any other window.

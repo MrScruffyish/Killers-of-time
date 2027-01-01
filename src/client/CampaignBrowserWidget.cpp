@@ -17,6 +17,12 @@
 
 namespace kot::client {
 
+namespace {
+// Progress "next" is the zero-based chapter the campaign would start at; once it
+// reaches the chapter count, every chapter has been won.
+bool campaignCompleted(int next, int chapters) { return chapters > 0 && next >= chapters; }
+}  // namespace
+
 bool CampaignBrowserWidget::hasPlayableSave(const QJsonArray& games) {
     for (const QJsonValue& value : games) {
         const QJsonObject game = value.toObject();
@@ -196,6 +202,7 @@ void CampaignBrowserWidget::rebuildList() {
                                  : tr("unknown");
         const int next = entry.data["next"].toInt();
         const QString progress = entry.id == QLatin1String("__random__") ? tr("Generate new")
+                                 : campaignCompleted(next, entry.chapters) ? tr("Completed")
                                  : next > 0 ? tr("Chapter %1 of %2").arg(next + 1).arg(entry.chapters)
                                             : tr("Not started");
         const QStringList cells = {entry.name, entry.chapters > 0 ? QString::number(entry.chapters) : QStringLiteral("-"),
@@ -246,7 +253,8 @@ void CampaignBrowserWidget::selectionChanged() {
             break;
         }
     const bool canContinue = m_hasPlayableSave && selected && selected->id != QLatin1String("__random__")
-                             && selected->data["next"].toInt() > 0;
+                             && selected->data["next"].toInt() > 0
+                             && !campaignCompleted(selected->data["next"].toInt(), selected->chapters);
     m_continue->setVisible(m_hasPlayableSave);
     m_continue->setEnabled(canContinue);
     if (m_chosen.isEmpty()) {
@@ -259,11 +267,14 @@ void CampaignBrowserWidget::selectionChanged() {
         return;
     }
     const int next = selected->data["next"].toInt();
-    const QString progress = next > 0
-                                 ? tr("Saved progress starts at chapter %1 of %2. Start from beginning clears it.")
-                                       .arg(next + 1)
+    const QString progress = campaignCompleted(next, selected->chapters)
+                                 ? tr("Completed: all %1 chapters won. Start from beginning to play again.")
                                        .arg(selected->chapters)
-                                 : tr("No saved progress yet: this starts at chapter 1.");
+                                 : next > 0
+                                     ? tr("Saved progress starts at chapter %1 of %2. Start from beginning clears it.")
+                                           .arg(next + 1)
+                                           .arg(selected->chapters)
+                                     : tr("No saved progress yet: this starts at chapter 1.");
     const QString size = selected->mapArea > 0
                              ? tr("%1x%2").arg(selected->data["averageWidth"].toInt()).arg(selected->data["averageHeight"].toInt())
                              : tr("unknown");

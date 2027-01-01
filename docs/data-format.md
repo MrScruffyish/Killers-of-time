@@ -63,6 +63,7 @@ and hero-class growth are in `hero_classes.json` and `balance.json`.
 | damageMin, damageMax | int | required | min <= max |
 | maxHp | int 1..100000 | required | |
 | battleSpeed | int 1..100 | required | hexes per move in battle |
+| size | int 1..2 | 1 | battle footprint in hexes; 2 = a wide unit (see "Two-hex units" below), not allowed on `siege_engine` |
 | mapSpeed | int 1..100 | = battleSpeed | adventure map speed class |
 | initiative | int 1..100 | = battleSpeed | turn order in battle |
 | upgradesTo | id | none | the trained version of this unit. Ranks follow from the chain: regular, advanced (one step), elite (two). Each rank is its own unit: stacks of different ranks never merge, and an `upgradeOf` building trains the next rank |
@@ -204,6 +205,17 @@ mage guilds).
 `flying` (moves over stacks and rocks, lands on a free hex), `no_retaliation` (its targets do not
 strike back), `double_attack` (strikes or shoots twice), `undead` (ignores morale), `siege_engine`
 (the catapult: shoots wall segments in a siege). Unknown abilities are errors.
+
+## Two-hex units (`"size": 2` in units/<id>.json)
+A two-hex stack stands on its anchor `x, y` plus the neighbouring hex on the same row:
+to the right for the attacker (side 0), to the left for the defender (side 1). In
+battle both hexes are occupied: `unitAt` finds the stack on either, friends and enemies
+must move around it, and a move or landing is legal only when every hex of the footprint
+is free (flyers may pass over stacks and rocks but must still land on two free hexes).
+Melee contact, shooting distance, "enemy next to a shooter" and area spells all use the
+whole footprint (nearest hex-to-hex distance / adjacency between any two footprint hexes).
+The battle view sends the anchor hex as `x`, `y`; the client highlights and accepts clicks
+on either hex of a stack.
 
 ## balance.json "battle" (more)
 `moralePercentPerPoint` (chance per hero Morale point for an extra action; negative morale: chance

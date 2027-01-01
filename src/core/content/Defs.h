@@ -354,6 +354,7 @@ struct UnitDef {
     int damageMax = 0;
     int maxHp = 1;
     int battleSpeed = 1;   // hexes per move in battle
+    int size = 1;          // battle footprint in hexes (1 or 2)
     int mapSpeed = 1;      // speed class on the adventure map
     int initiative = 1;    // turn order in battle
     int range = 0;         // 0 = melee only, else range in hexes

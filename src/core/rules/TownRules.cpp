@@ -177,6 +177,27 @@ ActionResult payAndAddUnits(const ContentRegistry& content, Player& player, cons
     return ok;
 }
 
+int maxAffordableUnits(const ContentRegistry& content, const ResourceAmounts& resources,
+                       const UnitDef& unit, int available, int tradePercent, bool useTrade) {
+    if (available <= 0) return 0;
+    int affordable = available;
+    for (const auto [r, amount] : unit.cost) affordable = std::min(affordable, resources.value(r) / amount);
+    if (!useTrade || affordable >= available) return affordable;
+    const auto costOf = [&](int n) {
+        ResourceAmounts c;
+        for (const auto [r, amount] : unit.cost) c[r] = amount * n;
+        return c;
+    };
+    // The most units a trade can make affordable (binary search, as in buyAllUnits).
+    int lo = affordable, hi = available;
+    while (lo < hi) {
+        const int mid = (lo + hi + 1) / 2;
+        if (planTradeFor(content, resources, costOf(mid), tradePercent)) lo = mid;
+        else hi = mid - 1;
+    }
+    return lo;
+}
+
 ActionResult recruit(GameState& state, const ContentRegistry& content, TownId townId,
                      PlayerId player, UnitTypeId unitId, int count, ArmyId target) {
     Town* town = state.town(townId);
@@ -216,6 +237,58 @@ ActionResult recruit(GameState& state, const ContentRegistry& content, TownId to
     }
     if (count > fromImported) town->recruitPool[found->poolKey] = poolAvailable - (count - fromImported);
     return paid;
+}
+
+RecruitResult recruitMax(GameState& state, const ContentRegistry& content, TownId townId,
+                         PlayerId player, UnitTypeId unitId, int limit, ArmyId target, bool useTrade) {
+    const auto bad = [](const QString& message) {
+        RecruitResult r;
+        r.error = message;
+        return r;
+    };
+    Town* town = state.town(townId);
+    if (!town) return bad(QStringLiteral("unknown town"));
+    if (!player.isValid() || town->owner != player) return bad(QStringLiteral("this is not your town"));
+    if (limit < 1) return bad(QStringLiteral("invalid count"));
+    const UnitDef* unit = content.unit(unitId);
+    if (!unit) return bad(QStringLiteral("unknown unit %1").arg(unitId.index()));
+
+    Army* army = state.army(target.isValid() ? target : town->garrison);
+    if (!army || army->owner != player || army->pos != town->pos)
+        return bad(QStringLiteral("the army is not in this town"));
+
+    int available = 0;
+    for (const RecruitOption& o : recruitOptions(*town, content))
+        if (o.unitId == unitId) available = o.available;
+    available = std::min(available, limit);
+    if (available <= 0) return bad(QStringLiteral("no %1 available").arg(unit->name));
+
+    Player* p = state.player(player);
+    if (!p) return bad(QStringLiteral("unknown player"));
+    const int eff = tradeEfficiency(state, content, player);
+    const int affordable = maxAffordableUnits(content, p->resources, *unit, available, eff, useTrade);
+    if (affordable <= 0) {
+        RecruitResult none;
+        none.ok = true;
+        none.count = 0;
+        return none;
+    }
+    Army trial = *army;
+    if (!trial.addUnits(unitId, affordable, unit->maxHp))
+        return bad(QStringLiteral("the army has no free slot"));
+
+    if (useTrade) {
+        ResourceAmounts cost;
+        for (const auto [r, amount] : unit->cost) cost[r] = amount * affordable;
+        if (const auto plan = planTradeFor(content, p->resources, cost, eff))
+            applyTradeSteps(p->resources, *plan);
+    }
+    const ActionResult res = recruit(state, content, townId, player, unitId, affordable, target);
+    if (!res.ok) return bad(res.error);
+    RecruitResult ok;
+    ok.ok = true;
+    ok.count = affordable;
+    return ok;
 }
 
 int townGrowth(const GameState& state, const Town& town, const UnitDef& unit, const ContentRegistry& content) {

@@ -9,12 +9,16 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 AUTOSAVES="${AUTOSAVES:-100}"
+# make play reconfigures CMake and rebuilds changed sources (ninja skips up-to-date
+# objects). Generated art is data, refreshed by `make art` when content changed.
+make -q build/.art-stamp 2>/dev/null || make art
 make play
 
 log="playtest-$(date +%Y%m%d-%H%M%S).log"
 commit=$(git rev-parse --short HEAD 2>/dev/null || echo nogit)
 git diff --quiet HEAD 2>/dev/null || commit="$commit-dirty"
 {
+    echo "playtest: $(./build-play/bin/kot_client --version)"
     echo "playtest: commit $commit"
     echo "Log: $log (client and its local server)"
     echo "Autosaves: $AUTOSAVES per day in ~/.local/share/kot_server/saves"

@@ -381,6 +381,7 @@ void ContentRegistry::loadUnits(const QString& dir, QStringList& errors) {
         d.damageMax = r.requireInt(QStringLiteral("damageMax"), 0, 100000);
         d.maxHp = r.requireInt(QStringLiteral("maxHp"), 1, 100000);
         d.battleSpeed = r.requireInt(QStringLiteral("battleSpeed"), 1, 100);
+        d.size = r.optionalInt(QStringLiteral("size"), 1, 1, 2);
         d.mapSpeed = r.optionalInt(QStringLiteral("mapSpeed"), d.battleSpeed, 1, 100);
         d.initiative = r.optionalInt(QStringLiteral("initiative"), d.battleSpeed, 1, 100);
         d.range = r.optionalInt(QStringLiteral("range"), 0, 0, 100);
@@ -417,6 +418,8 @@ void ContentRegistry::loadUnits(const QString& dir, QStringList& errors) {
                 }
             if (!known) r.addError(QStringLiteral("unknown ability '%1' (known: flying, no_retaliation, double_attack, undead, siege_engine)").arg(a));
         }
+        if (d.size > 1 && d.has(Ability::SiegeEngine))
+            r.addError(QStringLiteral("a siege engine cannot occupy two hexes"));
         if (!upgradesTo.isEmpty()) {
             d.upgradesTo = unitId(upgradesTo);
             if (!d.upgradesTo.isValid()) r.addError(QStringLiteral("upgradesTo unknown unit '%1'").arg(upgradesTo));

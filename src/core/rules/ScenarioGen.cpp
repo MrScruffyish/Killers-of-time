@@ -78,7 +78,11 @@ bool generateScenario(const ContentRegistry& content, const ScenarioGenParams& p
         if (p.victory == QLatin1String("capital")) {
             v.type = VictoryCondition::Type::HoldTown;
             for (const Town& t : gs.towns())
-                if (t.owner == ids.value(1)) v.town = t.id;
+                if (t.owner == ids.value(1)) {
+                    v.town = t.id;
+                    v.defenderTeam = gs.teamOf(t.owner);
+                    if (ids.value(0).isValid()) v.claimerTeam = gs.teamOf(ids.value(0));
+                }
         } else if (p.victory == QLatin1String("gold")) {
             v.type = VictoryCondition::Type::Gold;
             v.amount = p.victoryAmount > 0 ? p.victoryAmount : 50000;

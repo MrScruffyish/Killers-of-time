@@ -216,10 +216,18 @@ GameOverDialog::GameOverDialog(const GameView& view, const QString& text, QWidge
     v->addLayout(grid, 1);
     auto* buttons = new QHBoxLayout();
     buttons->addStretch(1);
+    auto makeBig = [](QPushButton* b, bool primary) {
+        QFont f = b->font();
+        f.setPointSizeF(std::max(f.pointSizeF() + (primary ? 3.0 : 1.0), primary ? 14.0 : 12.0));
+        f.setBold(primary);
+        b->setFont(f);
+        b->setMinimumSize(primary ? 260 : 140, primary ? 48 : 40);
+    };
     if (canContinue) {
         auto* next = new QPushButton(tr("Continue to chapter %1").arg(view.campaign.value(QStringLiteral("nextChapter")).toInt()), this);
         next->setObjectName(QStringLiteral("continueCampaignButton"));
-        next->setMinimumSize(180, 36);
+        makeBig(next, true);
+        next->setDefault(true);
         connect(next, &QPushButton::clicked, this, [this]() {
             accept();
             emit continueCampaign();
@@ -227,7 +235,7 @@ GameOverDialog::GameOverDialog(const GameView& view, const QString& text, QWidge
         buttons->addWidget(next);
     }
     auto* close = new QPushButton(tr("Close"), this);
-    close->setMinimumSize(120, 36);
+    makeBig(close, false);
     connect(close, &QPushButton::clicked, this, &QDialog::accept);
     buttons->addWidget(close);
     v->addLayout(buttons);

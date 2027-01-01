@@ -195,6 +195,53 @@ private slots:
         QVERIFY(recruit(gs, reg, town, p2, U("militia"), 1).error.contains("not your town"));
     }
 
+    void recruitMaxBuysAsManyAsPossible() {
+        QVERIFY(build("barracks").ok);
+        me().resources[R("gold")] = 75;  // three Militia at 20 each
+        const RecruitResult r = recruitMax(gs, reg, town, p1, U("militia"));
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(r.count, 3);
+        QCOMPARE(gs.army(t().garrison)->totalUnits(), 3);
+        QCOMPARE(me().resources.value(R("gold")), 15);
+        QCOMPARE(t().recruitPool.value(B("barracks")), weekOfMilitia() - 3);
+
+        const RecruitResult capped = recruitMax(gs, reg, town, p1, U("militia"), 1);
+        QVERIFY2(capped.ok, qPrintable(capped.error));
+        QCOMPARE(capped.count, 0);  // not enough gold for even one more
+    }
+
+    void recruitMaxRespectsTheLimitAndTradesSpareResources() {
+        QVERIFY(build("barracks").ok);
+        me().resources[R("gold")] = 55;  // two Militia without trading
+        const RecruitResult capped = recruitMax(gs, reg, town, p1, U("militia"), 1);
+        QVERIFY2(capped.ok, qPrintable(capped.error));
+        QCOMPARE(capped.count, 1);
+        QCOMPARE(gs.army(t().garrison)->totalUnits(), 1);
+
+        GameState copy = gs;
+        copy.player(p1)->resources = amounts({{"gold", 100}, {"wood", 10}});
+        const int before = copy.army(copy.town(town)->garrison)->totalUnits();
+        const RecruitResult plain = recruitMax(copy, reg, town, p1, U("militia"));
+        QVERIFY2(plain.ok, qPrintable(plain.error));
+        QCOMPARE(plain.count, 5);
+        const RecruitResult traded = recruitMax(copy, reg, town, p1, U("militia"), INT_MAX, {}, true);
+        QVERIFY2(traded.ok, qPrintable(traded.error));
+        QVERIFY2(traded.count > plain.count, qPrintable(QString::number(traded.count)));
+        QCOMPARE(copy.army(copy.town(town)->garrison)->totalUnits(), before + plain.count + traded.count);
+    }
+
+    void recruitMaxWithFullArmyDoesNotTrade() {
+        QVERIFY(build("barracks").ok);
+        Army& garrison = *gs.army(t().garrison);
+        for (int i = 0; i < kMaxArmyStacks; ++i) garrison.addUnits(UnitTypeId(1000 + i), 1, 5);
+        me().resources = amounts({{"gold", 100}, {"wood", 10}});
+        const RecruitResult r = recruitMax(gs, reg, town, p1, U("militia"), INT_MAX, {}, true);
+        QVERIFY(!r.ok);
+        QVERIFY(r.error.contains("no free slot"));
+        QCOMPARE(me().resources.value(R("wood")), 10);
+        QCOMPARE(garrison.totalUnits(), kMaxArmyStacks);
+    }
+
     void recruitIntoVisitingHeroArmy() {
         QVERIFY(build("barracks").ok);
         const HeroId h = createHero(gs, reg, p1, "Hero", C("knight"), {3, 3});

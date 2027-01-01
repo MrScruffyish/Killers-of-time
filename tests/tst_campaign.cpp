@@ -62,6 +62,9 @@ private slots:
         QCOMPARE(s.state().map().width(), 56);  // mountain_kings
         QCOMPARE(s.state().player(s.playerOfClient(1))->race, RC("dwarves"));
         QCOMPARE(s.state().victory().type, VictoryCondition::Type::HoldTown);
+        QVERIFY(s.state().victory().defenderTeam.isValid());
+        QVERIFY(s.state().victory().claimerTeam.isValid());
+        QVERIFY(!gameOutcome(s.state(), reg).over);
     }
 
     void heroesCarryOver() {

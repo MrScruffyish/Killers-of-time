@@ -127,6 +127,13 @@ bool GameSession::start(const net::LobbyState& lobby, QString* error) {
     CampaignProgress progress;
     m_campaign.clear();
     m_campaignPlayer = core::PlayerId();
+    m_campaignLegacy = {};
+    m_campaignProgress = {};
+    m_campaignRecorded = false;
+    m_campaignResult.clear();
+    m_campaignChapter = 0;
+    m_campaignChapters = 0;
+    m_campaignName.clear();
     if (!lobby.settings.campaign.isEmpty()) {
         QStringList problems;
         if (!loadCampaign(contentFile("campaigns", lobby.settings.campaign), &campaign, &problems)) {
@@ -185,6 +192,13 @@ bool GameSession::start(const net::LobbyState& lobby, QString* error) {
         m_campaignLegacy = campaign.legacy;
         m_campaignProgress = progress;
         applyLegacy(m_state, m_content, m_campaignPlayer, progress);
+        m_state.setCampaignId(m_campaign);
+        m_state.setCampaignChapter(m_campaignChapter);
+        m_state.setCampaignChapters(m_campaignChapters);
+        m_state.setCampaignName(m_campaignName);
+        m_state.setCampaignPlayer(m_campaignPlayer);
+        m_state.setCampaignResult(m_campaignResult);
+        m_state.setCampaignRecorded(m_campaignRecorded);
     }
 
     m_clientPlayers.clear();
@@ -231,12 +245,45 @@ void GameSession::startFromState(GameState state) {
     m_state = std::move(state);
     m_clientPlayers.clear();
     m_autoPlayers.clear();
+    m_campaign.clear();
+    m_campaignPlayer = core::PlayerId();
+    m_campaignLegacy = {};
+    m_campaignProgress = {};
+    m_campaignRecorded = false;
+    m_campaignResult.clear();
+    m_campaignChapter = 0;
+    m_campaignChapters = 0;
+    m_campaignName.clear();
     int i = 0;
     for (const Player& p : m_state.players()) {
         ++i;
         if (p.controller == Player::Controller::Ai)
             m_autoPlayers.insert(p.id, ai::createAi(p.aiProfile, m_state.rng().seed() ^ (0x9e3779b97f4a7c15ULL * i)));
         // Humans are free: the game waits for them (they are not skipped like players who left).
+    }
+    // Restore campaign context so a loaded campaign save can be continued.
+    if (!m_state.campaignId().isEmpty()) {
+        CampaignDef campaign;
+        QStringList problems;
+        if (loadCampaign(contentFile("campaigns", m_state.campaignId()), &campaign, &problems)) {
+            m_campaign = campaign.id;
+            m_campaignName = m_state.campaignName().isEmpty() ? campaign.name : m_state.campaignName();
+            m_campaignChapter = m_state.campaignChapter();
+            m_campaignChapters = m_state.campaignChapters() > 0 ? m_state.campaignChapters() : static_cast<int>(campaign.scenarios.size());
+            m_campaignPlayer = m_state.campaignPlayer();
+            m_campaignResult = m_state.campaignResult();
+            m_campaignRecorded = m_state.campaignRecorded() || !m_campaignResult.isEmpty();
+            m_campaignLegacy = campaign.legacy;
+            if (!m_campaignDir.isEmpty())
+                loadProgress(QDir(m_campaignDir).filePath("campaign_" + campaign.id + ".json"), &m_campaignProgress);
+            m_campaignProgress.campaign = campaign.id;
+            // Keep the saved state consistent with the loaded campaign definition.
+            m_state.setCampaignName(m_campaignName);
+            m_state.setCampaignChapters(m_campaignChapters);
+            m_state.setCampaignRecorded(m_campaignRecorded);
+        } else {
+            qCWarning(lcKotServer) << "Loaded a campaign save but could not load campaign" << m_state.campaignId() << problems.join("; ");
+        }
     }
     m_active = true;
     // No automatic turns yet: they start when the first human joins.
@@ -402,6 +449,8 @@ void GameSession::recordCampaign() {
     m_campaignRecorded = true;
     const bool won = outcome.winner.isValid() && outcome.winner == m_state.teamOf(m_campaignPlayer);
     m_campaignResult = won ? QStringLiteral("won") : QStringLiteral("lost");
+    m_state.setCampaignResult(m_campaignResult);
+    m_state.setCampaignRecorded(true);
     if (!won) return;  // the chapter can be tried again
     CampaignDef def;
     if (!loadCampaign(contentFile("campaigns", m_campaign), &def, nullptr)) return;
@@ -805,8 +854,14 @@ CommandResult GameSession::dispatch(PlayerId player, const Message& cmd) {
         const UnitTypeId unit(r.requireInt("unit", 0, 32767));
         const int count = r.requireInt("count", 1, 100000);
         const ArmyId army(id32("army", true));
+        const bool max = r.optionalBool("max", false);
+        const bool useTrade = r.optionalBool("useTrade", false);
         r.finish();
         if (!r.ok()) return bad();
+        if (max) {
+            const core::RecruitResult res = core::recruitMax(m_state, m_content, town, player, unit, count, army, useTrade);
+            return fromAction(res, QJsonObject{{"count", res.count}});
+        }
         return fromAction(recruit(m_state, m_content, town, player, unit, count, army));
     }
     if (cmd.type == net::msg::recruitAtDwelling) {

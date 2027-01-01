@@ -11,6 +11,7 @@
 #include "core/rules/Movement.h"
 #include "core/rules/Pathfinding.h"
 #include "core/rules/TurnCycle.h"
+#include "core/rules/Victory.h"
 #include "server/GameSession.h"
 
 using namespace kot;
@@ -430,6 +431,31 @@ private slots:
                 QVERIFY(placed);
             }
         }
+    }
+
+    void capitalGoalStartsUnwon() {
+        Scenario s;
+        QStringList errors;
+        QVERIFY2(loadScenario(QDir(KOT_DATA_DIR).filePath(QStringLiteral("scenarios/siege_of_the_capital.json")), reg, &s,
+                              &errors),
+                 qPrintable(errors.join("\n")));
+        GameSetupParams params;
+        for (int i = 1; i <= 4; ++i) params.players.append({QString("P%1").arg(i), i > 1, {}, "humans", i, "#ff0000"});
+        GameState gs;
+        QList<PlayerId> ids;
+        QString error;
+        QVERIFY2(startScenario(s, reg, params, &gs, &ids, &error), qPrintable(error));
+        QCOMPARE(gs.victory().type, VictoryCondition::Type::HoldTown);
+        QCOMPARE(gs.victory().defenderTeam, gs.teamOf(gs.town(gs.victory().town)->owner));
+        QVERIFY(gs.victory().defenderTeam.isValid());
+        QCOMPARE(gs.victory().claimerTeam, gs.teamOf(ids.value(0)));  // the human player claims it
+        QVERIFY(!gameOutcome(gs, reg).over);
+        // Another AI taking the capital must not end the player's game.
+        gs.town(gs.victory().town)->owner = ids.value(2);
+        QVERIFY(!gameOutcome(gs, reg).over);
+        // The human taking the capital wins.
+        gs.town(gs.victory().town)->owner = ids.value(0);
+        QCOMPARE(gameOutcome(gs, reg).winner, gs.teamOf(ids.value(0)));
     }
 
     void saveLoadAndStart() {

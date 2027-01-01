@@ -436,6 +436,49 @@ private slots:
         QVERIFY(noSave.findChild<QPushButton*>(QStringLiteral("campaignContinueButton"))->isHidden());
     }
 
+    void completedCampaignSaysSoInProgress() {
+        const QJsonArray campaigns{
+            QJsonObject{{"id", "done"}, {"name", "Finished War"}, {"description", "All chapters won"},
+                        {"chapters", QJsonArray{"First", "Second"}}, {"averageWidth", 48}, {"averageHeight", 48}, {"next", 2}},
+            QJsonObject{{"id", "mid"}, {"name", "Ongoing War"}, {"description", "Halfway"},
+                        {"chapters", QJsonArray{"First", "Second"}}, {"averageWidth", 48}, {"averageHeight", 48}, {"next", 1}},
+        };
+        const auto table = [](CampaignBrowserWidget& browser) -> QTableWidget* {
+            auto* t = browser.findChild<QTableWidget*>(QStringLiteral("campaignList"));
+            Q_ASSERT(t);
+            return t;
+        };
+        const auto rowOf = [&](QTableWidget* t, const QString& id) {
+            for (int row = 0; row < t->rowCount(); ++row)
+                if (t->item(row, 0)->data(Qt::UserRole).toString() == id) return row;
+            return -1;
+        };
+        const auto choose = [&](CampaignBrowserWidget& browser, const QString& id) {
+            table(browser)->selectRow(rowOf(table(browser), id));
+        };
+
+        CampaignBrowserWidget browser(campaigns, QStringLiteral("done"));
+        browser.setHasPlayableSave(true);
+        auto* details = browser.findChild<QLabel*>(QStringLiteral("campaignDetails"));
+        auto* more = browser.findChild<QPushButton*>(QStringLiteral("campaignContinueButton"));
+        auto* start = browser.findChild<QPushButton*>(QStringLiteral("campaignStartButton"));
+        QVERIFY(details && more && start);
+
+        QCOMPARE(table(browser)->item(rowOf(table(browser), QStringLiteral("done")), 3)->text(),
+                 QStringLiteral("Completed"));
+        QCOMPARE(table(browser)->item(rowOf(table(browser), QStringLiteral("mid")), 3)->text(),
+                 QStringLiteral("Chapter 2 of 2"));
+        QVERIFY(details->text().contains(QStringLiteral("Completed")));
+        QVERIFY(details->text().contains(QStringLiteral("Start from beginning")));
+        QVERIFY(!details->text().contains(QStringLiteral("chapter 3")));
+        QVERIFY(!more->isEnabled());  // nothing left to continue
+        QVERIFY(start->isEnabled());
+
+        choose(browser, QStringLiteral("mid"));
+        QVERIFY(details->text().contains(QStringLiteral("Saved progress starts at chapter 2")));
+        QVERIFY(more->isEnabled());
+    }
+
     // The browser's Start from beginning button is the way into a campaign: it picks
     // chapter 1 and starts it, with no extra generic Start game press.
     void campaignStartButtonLaunchesChapterOne() {
@@ -1076,6 +1119,38 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QPushButton*>("buyAllHere") != nullptr, 2000);
         QCOMPARE(dialog.findChild<QPushButton*>("buyAllHere")->text(),
                  QStringLiteral("Buy all units here (trading spare resources if needed)"));
+
+        v.towns[0].recruitOptions.clear();  // nothing left to buy
+        dialog.refresh(v);
+        QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QPushButton*>("buyAllHere") != nullptr, 2000);
+        QVERIFY(!dialog.findChild<QPushButton*>("buyAllHere")->isVisible());
+        dialog.hide();
+    }
+
+    void recruitButtonBuysAsManyAsPossible() {
+        const core::UnitTypeId unit = core::U("militia");
+        GameView v;
+        v.you = v.currentPlayer = 1;
+        v.players = {ViewPlayer{1, "Ann", 1, "#d62728", core::RC("humans"), false, false}};
+        ViewTown town = buildTown(7, "Haven", false);
+        town.recruitOptions = {{unit, 10}};
+        v.towns = {town};
+        v.resources[core::R("gold")] = 75;  // only three Militia affordable
+
+        TownDialog dialog(&reg);
+        QSignalSpy spy(&dialog, &TownDialog::commandRequested);
+        dialog.showTown(v, town.id);
+        dialog.findChild<QTabWidget*>()->setCurrentIndex(1);  // Recruit
+        QTRY_VERIFY_WITH_TIMEOUT(dialog.findChild<QPushButton*>("recruit_militia") != nullptr, 2000);
+        dialog.findChild<QPushButton*>("recruit_militia")->click();
+        QCOMPARE(spy.count(), 1);
+        const QJsonObject body = spy.at(0).at(1).toJsonObject();
+        QCOMPARE(body["type"].toString(), QStringLiteral("recruit"));
+        QCOMPARE(body["town"].toInt(), town.id);
+        QCOMPARE(body["unit"].toInt(), unit.index());
+        QCOMPARE(body["count"].toInt(), 10);
+        QVERIFY(body["max"].toBool());
+        QVERIFY(!body["useTrade"].toBool());
         dialog.hide();
     }
 
@@ -1861,6 +1936,62 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!view.isAnimating(), 1000);
     }
 
+    // A move into melee plays out before the blow: the stack slides to the hex it
+    // strikes from and lunges from there, not back and forth from its old hex.
+    void moveIntoMeleePlaysBeforeTheBlow() {
+        ViewBattle vb;
+        vb.present = true;
+        vb.width = 15;
+        vb.height = 11;
+        vb.round = 1;
+        vb.yourSide = 0;
+        ViewBattleUnit mine;
+        mine.id = 1;
+        mine.side = 0;
+        mine.unit = reg.unitId("pikeman");
+        mine.count = 10;
+        mine.hex = {1, 5};
+        ViewBattleUnit foe;
+        foe.id = 2;
+        foe.side = 1;
+        foe.unit = reg.unitId("treant");
+        foe.count = 4;
+        foe.hex = {14, 5};
+        vb.units = {mine, foe};
+        vb.active = mine.id;
+
+        BattleView view(&reg);
+        view.resize(1000, 620);
+        view.setBattle(vb, QColor("#d62728"), QColor("#6e5a86"));
+        view.show();
+        QApplication::processEvents();
+
+        const core::Pos strikeFrom{13, 5};
+        view.playEvents(QJsonArray{
+            QJsonObject{{"type", QStringLiteral("move")}, {"unit", mine.id}, {"x", strikeFrom.x}, {"y", strikeFrom.y}},
+            QJsonObject{{"type", QStringLiteral("attack")}, {"unit", mine.id}, {"target", foe.id},
+                        {"x", foe.hex.x}, {"y", foe.hex.y}},
+        });
+        // The server's post-action view arrives while the action is still playing.
+        ViewBattle after = vb;
+        for (ViewBattleUnit& u : after.units)
+            if (u.id == mine.id) u.hex = strikeFrom;
+        view.setBattle(after, QColor("#d62728"), QColor("#6e5a86"));
+
+        QTest::qWait(260);  // the 0.25 s move is over; the blow begins
+        const QPointF oldCentre = view.hexCentre(mine.hex);
+        const QPointF strikeCentre = view.hexCentre(strikeFrom);
+        const double moveGap = QLineF(oldCentre, strikeCentre).length();
+        const QPointF at = view.drawnUnitCentre(mine.id);
+        QVERIFY2(QLineF(at, strikeCentre).length() < moveGap / 4,
+                 qPrintable(QStringLiteral("stack %1 px from the strike hex, %2 px from its old hex")
+                                .arg(QLineF(at, strikeCentre).length()).arg(moveGap)));
+        QVERIFY(view.isAnimating());
+        QTRY_VERIFY_WITH_TIMEOUT(!view.isAnimating(), 1500);
+        QVERIFY2(QLineF(view.drawnUnitCentre(mine.id), strikeCentre).length() < 1.0,
+                 "stack must stay on the strike hex after the blow");
+    }
+
     // Auto-play's pause is shorter than some effects: it must not fire the next
     // command mid-swing, whose reply would restart the animation again.
     void autoPlayWaitsForTheAnimationToSettle() {
@@ -1974,6 +2105,59 @@ private slots:
         QCOMPARE(right.size(), left.size());
         QVERIFY(right.width() > art::kPointerSize);
         QVERIFY(!(right.toImage() == left.toImage()));
+    }
+
+    // Clicking either hex of a wide stack moves or attacks it; only the anchor goes to the server.
+    void twoHexBattleClicksUseTheWholeFootprint() {
+        ViewBattle vb;
+        vb.present = true;
+        vb.width = 15;
+        vb.height = 11;
+        vb.round = 1;
+        vb.yourSide = 0;
+        ViewBattleUnit mine;
+        mine.id = 1;
+        mine.side = 0;
+        mine.unit = reg.unitId("earth_titan");
+        mine.count = 1;
+        mine.hex = {1, 5};
+        mine.size = 2;
+        ViewBattleUnit foe;
+        foe.id = 2;
+        foe.side = 1;
+        foe.unit = reg.unitId("earth_titan");
+        foe.count = 1;
+        foe.hex = {12, 5};
+        foe.size = 2;
+        vb.units = {mine, foe};
+        vb.active = mine.id;
+        vb.reachable = {{3, 5}, {3, 4}, {5, 5}, {5, 4}, {7, 5}, {7, 4}, {9, 5}};
+        vb.attackable = {foe.id};
+
+        BattleView view(&reg);
+        QSignalSpy requested(&view, &BattleView::actionRequested);
+        view.resize(1000, 620);
+        view.setBattle(vb, QColor("#d62728"), QColor("#6e5a86"));
+        view.show();
+        QApplication::processEvents();
+
+        // Click the second hex of the destination footprint (4,5) -> anchor (3,5).
+        QTest::mouseClick(view.field(), Qt::LeftButton, {}, view.hexCentre({4, 5}));
+        QCOMPARE(requested.size(), 1);
+        const QJsonObject move = requested.at(0).at(0).toJsonObject();
+        QCOMPARE(move.value("action").toString(), QString("move"));
+        QCOMPARE(move.value("x").toInt(), 3);
+        QCOMPARE(move.value("y").toInt(), 5);
+
+        // Click the second hex of the wide enemy (11,5) -> attack from a touching anchor.
+        QTest::mouseClick(view.field(), Qt::LeftButton, {}, view.hexCentre({11, 5}));
+        QCOMPARE(requested.size(), 2);
+        const QJsonObject attack = requested.at(1).at(0).toJsonObject();
+        QCOMPARE(attack.value("action").toString(), QString("attack"));
+        QCOMPARE(attack.value("target").toInt(), foe.id);
+        QCOMPARE(core::hex::footprintDistance(
+                     core::battleFootprint({attack.value("x").toInt(), attack.value("y").toInt()}, 0, 2),
+                     foe.hexes()), 1);
     }
 
     // Hovering an unvisited hermit's hut names the place but not the secret wish.

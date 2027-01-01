@@ -164,6 +164,8 @@ public:
     static void setWalkSpeed(bool own, WalkSpeed speed);
     // True while a hero that came back into sight is walking and the map follows him.
     bool isFollowingWalk(int heroId) const;
+    // True while this hero is still shown walking on the map.
+    bool isAnimating(int heroId) const;
 
 private:
     QHash<int, Walk> m_walks;

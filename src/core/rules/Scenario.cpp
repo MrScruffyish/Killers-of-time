@@ -138,6 +138,19 @@ bool startScenario(const Scenario& scenario, const ContentRegistry& content, con
         for (Town& t : gs.towns())
             if (t.owner == order[i] && t.name.endsWith(QStringLiteral("'s capital"))) t.name = ps.name + QStringLiteral("'s capital");
     }
+    // The capital goal: the human takes the target town from whoever starts holding it.
+    // Another AI capturing it must not end the player's game.
+    if (gs.victory().type == VictoryCondition::Type::HoldTown) {
+        VictoryCondition v = gs.victory();
+        if (const Town* t = gs.town(v.town); t && t->owner.isValid()) v.defenderTeam = gs.teamOf(t->owner);
+        for (const PlayerId id : order)
+            if (gs.player(id)->controller == Player::Controller::Human) {
+                v.claimerTeam = gs.teamOf(id);
+                break;
+            }
+        if (!v.claimerTeam.isValid() && !order.isEmpty()) v.claimerTeam = gs.teamOf(order.first());
+        gs.setVictory(v);
+    }
     // The explored maps belonged to the scenario's old teams: start fresh.
     for (const PlayerId id : order) {
         gs.exploredMap(gs.teamOf(id)).fill(0);

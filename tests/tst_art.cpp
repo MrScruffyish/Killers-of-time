@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QDirIterator>
+#include <QFile>
 #include <QImage>
 #include <QPainter>
 #include <QTemporaryDir>
@@ -126,6 +127,34 @@ private slots:
         QVERIFY(art::hasPicture("test/overlayMaster"));
         QCOMPARE(art::customArtDirectory(), custom.path());
         art::setArtDirectory(QString());
+    }
+
+    // The hand-made replacements keep the client's family contract: one master of
+    // the right size plus the two smaller copies, opaque tiles and transparent props.
+    void customArtReplacementsAreComplete() {
+        const QDir custom(QDir(KOT_DATA_DIR).filePath("custom_art"));
+        const QStringList tiles = {"terrain/grass/tile0", "terrain/sea/tile0", "terrain/sand/tile0",
+                                   "terrain/dirt/tile0", "terrain/snow/tile0", "terrain/swamp/tile0"};
+        const QStringList features = {"terrain/forest/feature0", "terrain/hills/feature0", "terrain/mountains/feature0"};
+        const QStringList units = {"unit/militia/0", "unit/skeleton/0", "unit/archer/0", "unit/goblin/0",
+                                   "unit/zombie/0", "unit/young_giant/0"};
+        const auto check = [&](const QString& path, int side, bool transparent) {
+            for (const QString& suffix : {QStringLiteral(".png"), QStringLiteral("@2.png"), QStringLiteral("@4.png")}) {
+                const QString file = custom.filePath(path + suffix);
+                QVERIFY2(QFile::exists(file), qPrintable(file + " is missing"));
+                const QImage img(file);
+                QVERIFY2(!img.isNull(), qPrintable(file + " cannot be read"));
+                const int expected = suffix == QLatin1String("@2.png") ? side / 2
+                                     : suffix == QLatin1String("@4.png") ? side / 4 : side;
+                QCOMPARE(img.width(), expected);
+                QCOMPARE(img.height(), expected);
+                if (suffix == QLatin1String(".png"))
+                    QCOMPARE(img.hasAlphaChannel(), transparent);
+            }
+        };
+        for (const QString& path : tiles) check(path, 512, false);
+        for (const QString& path : features) check(path, 1024, true);
+        for (const QString& path : units) check(path, 512, true);
     }
 
     // The art folder has every picture the client asks for (run kot_artexport after

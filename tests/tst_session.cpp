@@ -1,9 +1,11 @@
 #include <QJsonArray>
+#include <QTemporaryDir>
 #include <QtTest>
 
 #include "TestContent.h"
 
 #include "core/content/ContentRegistry.h"
+#include "core/model/GameState.h"
 #include "net/Protocol.h"
 #include "server/GameSession.h"
 
@@ -461,6 +463,19 @@ private slots:
         QVERIFY(doIt(1, net::msg::sendDwellingUnits, {{"town", id(town->id)}}).ok);
     }
 
+    void recruitMaxBuysWhatIsAffordable() {
+        const core::Town* town = townOf(pA);
+        QVERIFY(doIt(1, net::msg::build, {{"town", id(town->id)}, {"building", kot::core::B("barracks").index()}}).ok);
+        session->state().player(pA)->resources[kot::core::R("gold")] = 75;  // three Militia at 20 each
+        const CommandResult r = doIt(1, net::msg::recruit,
+                                     {{"town", id(town->id)}, {"unit", kot::core::U("militia").index()},
+                                      {"count", 100}, {"max", true}});
+        QVERIFY2(r.ok, qPrintable(r.message));
+        QCOMPARE(r.info["count"].toInt(), 3);
+        QCOMPARE(session->state().army(session->state().town(town->id)->garrison)->totalUnits(), 3);
+        QCOMPARE(session->state().player(pA)->resources.value(kot::core::R("gold")), 15);
+    }
+
     void pickTraitNeedsAPendingPick() {
         const CommandResult r = doIt(1, net::msg::pickTrait, {{"hero", id(heroOf(pA)->id)}, {"trait", kot::core::TR("attack").index()}});
         QCOMPARE(r.code, QString("failed"));
@@ -510,6 +525,50 @@ private slots:
         session->clientLeft(1);
         session->clientLeft(2);
         QVERIFY(session->clients().isEmpty());  // and the call returned
+    }
+
+    void loadedCampaignSaveKeepsCampaignContext() {
+        QTemporaryDir dir;
+        net::LobbyState lobby;
+        lobby.settings.seed = 5;
+        lobby.settings.campaign = QStringLiteral("campaign_ashborn");
+        lobby.slotList.append(human(0, 1, "Ann", 1, "#d62728"));
+        GameSession started(reg);
+        QString error;
+        QVERIFY2(started.start(lobby, &error), qPrintable(error));
+        const core::PlayerId ann = started.playerOfClient(1);
+        QVERIFY(ann.isValid());
+        QCOMPARE(started.campaignId(), QStringLiteral("campaign_ashborn"));
+
+        // Simulate a won chapter saved to disk (as a client's Save game does).
+        started.state().setCampaignResult(QStringLiteral("won"));
+        started.state().setCampaignRecorded(true);
+        const QString path = dir.filePath("chapter1.json");
+        QVERIFY2(started.state().saveToFile(path, reg, &error), qPrintable(error));
+
+        core::GameState restored;
+        QStringList problems;
+        QVERIFY2(core::GameState::loadFromFile(path, reg, &restored, &problems), qPrintable(problems.join("\n")));
+        QCOMPARE(restored.campaignId(), QStringLiteral("campaign_ashborn"));
+        QCOMPARE(restored.campaignChapter(), 0);
+        QCOMPARE(restored.campaignPlayer(), ann);
+        QCOMPARE(restored.campaignResult(), QStringLiteral("won"));
+        QVERIFY(restored.campaignRecorded());
+
+        GameSession loaded(reg);
+        loaded.setCampaignDir(dir.path());
+        loaded.startFromState(std::move(restored));
+        QCOMPARE(loaded.campaignId(), QStringLiteral("campaign_ashborn"));
+        QCOMPARE(loaded.campaignChapter(), 0);
+        QCOMPARE(loaded.state().campaignChapters(), 3);
+        QCOMPARE(loaded.state().campaignPlayer(), ann);
+        QVERIFY(loaded.campaignWon());
+        const QJsonObject c = loaded.viewFor(ann)["campaign"].toObject();
+        QCOMPARE(c["id"].toString(), QStringLiteral("campaign_ashborn"));
+        QCOMPARE(c["chapter"].toInt(), 1);
+        QCOMPARE(c["chapters"].toInt(), 3);
+        QCOMPARE(c["nextChapter"].toInt(), 2);
+        QCOMPARE(c["result"].toString(), QStringLiteral("won"));
     }
 };
 

@@ -12,6 +12,7 @@
 #include <QString>
 #include <QStringList>
 
+#include "core/battle/HexGrid.h"
 #include "core/content/Defs.h"
 #include "core/model/Position.h"
 
@@ -149,6 +150,9 @@ struct ViewBattleUnit {
     bool retaliated = false;
     int stars = 0;
     int range = 0;  // how far it shoots (hexes, with the hero's bonus), 0 = melee
+    int size = 1;   // battle footprint in hexes (1 or 2)
+
+    QList<core::Pos> hexes() const { return core::battleFootprint(hex, side, size); }
 };
 
 // A battle you take part in (server: battleToJson).

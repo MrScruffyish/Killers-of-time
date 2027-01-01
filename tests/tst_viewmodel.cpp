@@ -238,6 +238,61 @@ private slots:
         QVERIFY(!parseGameView(bad, &v, &error));
         QVERIFY(error.contains("does not match its tiles"));
     }
+
+    void twoHexBattleUnitsUseTheirWholeFootprint() {
+        QJsonObject unit = [&]() {
+            QJsonObject u;
+            u.insert("id", 1);
+            u.insert("side", 0);
+            u.insert("unit", reg.unitId("earth_titan").index());
+            u.insert("count", 1);
+            u.insert("frontHp", 220);
+            u.insert("maxHp", 220);
+            u.insert("x", 1);
+            u.insert("y", 5);
+            u.insert("size", 2);
+            return u;
+        }();
+        QJsonObject foe = unit;
+        foe.insert("id", 2);
+        foe.insert("side", 1);
+        foe.insert("x", 12);
+        QJsonObject battle;
+        battle.insert("width", 15);
+        battle.insert("height", 11);
+        battle.insert("round", 1);
+        battle.insert("active", 1);
+        battle.insert("yourSide", 0);
+        battle.insert("units", QJsonArray{unit, foe});
+        QJsonObject map;
+        map.insert("width", 1);
+        map.insert("height", 1);
+        map.insert("tiles", QJsonArray{0});
+        QJsonObject json;
+        json.insert("map", map);
+        json.insert("battle", battle);
+        GameView v;
+        QString error;
+        QVERIFY2(parseGameView(json, &v, &error), qPrintable(error));
+        QVERIFY(v.battle.present);
+        const ViewBattleUnit* a = v.battle.unit(1);
+        const ViewBattleUnit* b = v.battle.unit(2);
+        QVERIFY(a && b);
+        QCOMPARE(a->size, 2);
+        const QList<core::Pos> ah = a->hexes();
+        QCOMPARE(ah.size(), 2);
+        QCOMPARE(ah[0], (core::Pos{1, 5}));
+        QCOMPARE(ah[1], (core::Pos{2, 5}));
+        const QList<core::Pos> bh = b->hexes();
+        QCOMPARE(bh.size(), 2);
+        QCOMPARE(bh[0], (core::Pos{12, 5}));
+        QCOMPARE(bh[1], (core::Pos{11, 5}));
+        QCOMPARE(v.battle.unitAt({1, 5}), a);
+        QCOMPARE(v.battle.unitAt({2, 5}), a);
+        QCOMPARE(v.battle.unitAt({12, 5}), b);
+        QCOMPARE(v.battle.unitAt({11, 5}), b);
+        QVERIFY(!v.battle.unitAt({3, 5}));
+    }
 };
 
 QTEST_APPLESS_MAIN(TstViewModel)

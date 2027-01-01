@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QSet>
 #include <QShortcut>
 #include <QVBoxLayout>
 #include <QFontMetrics>
@@ -47,11 +48,20 @@ public:
             // The action being shown, one after the other.
             while (!m_fx.isEmpty()) {
                 Fx& f = m_fx.first();
-                if (f.type == "move" && f.age == 0) m_fxPos.insert(f.unit, centre(f.hex));
+                if (f.type == "move" && f.age == 0) {
+                    const ViewBattleUnit* u = battle.unit(f.unit);
+                    m_fxPos.insert(f.unit, u ? footprintCentreAt(f.hex, u->side, u->size) : centre(f.hex));
+                }
                 f.age += dt;
                 if (f.age < f.duration) break;
                 dt = f.age - f.duration;
-                m_fx.removeFirst();
+                const Fx finished = m_fx.takeFirst();
+                // A move into melee: the stack is now standing on the hex it will
+                // strike from, so the blow that follows starts there (not at its old
+                // hex, which made it lunge forward and back before sliding over).
+                if (finished.type == "move")
+                    for (ViewBattleUnit& u : battle.units)
+                        if (u.id == finished.unit) u.hex = finished.hex;
                 // Apply the post-action state only now: the hit plays while the old
                 // stack is still standing, then its losses/fade are shown.
                 if (m_hasPendingBattle && m_fx.isEmpty()) {
@@ -104,14 +114,14 @@ private:
             const ViewBattleUnit* now = next.unit(u.id);
             if (!now) {
                 m_ghosts.append({u, 0});
-                m_floaters.append({centre(u.hex), QStringLiteral("-%1").arg(u.count), QColor("#ff5040"), 0});
+                m_floaters.append({footprintCentre(u), QStringLiteral("-%1").arg(u.count), QColor("#ff5040"), 0});
                 continue;
             }
-            if (now->hex != u.hex) m_slideFrom.insert(u.id, centre(u.hex));
+            if (now->hex != u.hex) m_slideFrom.insert(u.id, footprintCentre(u));
             if (now->count < u.count)
-                m_floaters.append({centre(now->hex), QStringLiteral("-%1").arg(u.count - now->count), QColor("#ff5040"), 0});
+                m_floaters.append({footprintCentre(*now), QStringLiteral("-%1").arg(u.count - now->count), QColor("#ff5040"), 0});
             else if (now->frontHp < u.frontHp && now->count == u.count)
-                m_floaters.append({centre(now->hex), tr("hit"), QColor("#ffb060"), 0});
+                m_floaters.append({footprintCentre(*now), tr("hit"), QColor("#ffb060"), 0});
         }
         m_slide = m_slideFrom.isEmpty() ? 1.0 : 0.0;
         if (!m_slideFrom.isEmpty() || !m_floaters.isEmpty() || !m_ghosts.isEmpty()) {
@@ -131,7 +141,11 @@ public:
             for (const QJsonValue& v : events) m_pendingEvents.append(v);
             return;
         }
-        for (const ViewBattleUnit& u : battle.units) m_fxPos.insert(u.id, centre(u.hex));
+        QSet<int> moving;
+        for (const Fx& f : m_fx)
+            if (f.type == "move") moving.insert(f.unit);
+        for (const ViewBattleUnit& u : battle.units)
+            if (!moving.contains(u.id)) m_fxPos.insert(u.id, footprintCentre(u));
         bool added = false;
         for (const QJsonValue& v : events) {
             const QJsonObject e = v.toObject();
@@ -144,7 +158,7 @@ public:
             f.hex = {e["x"].toInt(), e["y"].toInt()};
             if (f.type == "tower") f.from = centre(core::Pos{e["fromX"].toInt(), e["fromY"].toInt()});
             f.duration = f.type == "shoot" || f.type == "tower" ? 0.45 : f.type == "wall_hit" ? 0.7 : f.type == "engine" ? 0.5 : f.type == "attack" || f.type == "retaliate" ? 0.4
-                       : f.type == "cast" ? 0.6 : f.type == "morale" || f.type == "falter" ? 0.7 : f.type == "move" ? 0.05 : 0;
+                       : f.type == "cast" ? 0.6 : f.type == "morale" || f.type == "falter" ? 0.7 : f.type == "move" ? 0.25 : 0;
             if (f.duration > 0) {
                 m_fx.append(f);  // age starts at 0: it waits its turn behind the current effect
                 added = true;
@@ -170,7 +184,7 @@ public:
     QRect hexBox(core::Pos h) const { return pointBox(centre(h)); }
     QRect pointBox(QPointF c) const {
         const double r = radius();
-        return QRectF(c.x() - r * 1.7, c.y() - r * 3.0, r * 3.4, r * 4.2).toAlignedRect();
+        return QRectF(c.x() - r * 3.0, c.y() - r * 3.4, r * 6.0, r * 4.9).toAlignedRect();
     }
     // The stack at a hex if it can shoot (its range is shown), else 0.
     int shooterAt(core::Pos h) const {
@@ -185,37 +199,45 @@ public:
             if (f.type == "cast" || f.type == "engine" || f.type == "wall_hit" || f.type == "tower") return rect();
             if (f.unit) box |= pointBox(fxPos(f.unit));
             if (f.target) box |= pointBox(fxPos(f.target));
+            if (f.type == "move")
+                if (const ViewBattleUnit* u = battle.unit(f.unit)) box |= pointBox(footprintCentre(*u));
             if (f.hex.x > 0 || f.hex.y > 0) box |= hexBox(f.hex);
         }
         if (m_slide < 1.0)
             for (auto it = m_slideFrom.cbegin(); it != m_slideFrom.cend(); ++it) {
                 box |= pointBox(it.value());
-                if (const ViewBattleUnit* u = battle.unit(it.key())) box |= hexBox(u->hex);
+                if (const ViewBattleUnit* u = battle.unit(it.key())) box |= pointBox(footprintCentre(*u));
             }
         for (const Floater& f : m_floaters) box |= pointBox(f.at);
-        for (const Ghost& g : m_ghosts) box |= hexBox(g.unit.hex);
+        for (const Ghost& g : m_ghosts) box |= pointBox(footprintCentre(g.unit));
         return box;
     }
     QPointF fxPos(int id) const {
-        if (const ViewBattleUnit* u = battle.unit(id); u && !m_fxPos.contains(id)) return centre(u->hex);
+        if (const ViewBattleUnit* u = battle.unit(id); u && !m_fxPos.contains(id)) return footprintCentre(*u);
         return m_fxPos.value(id);
     }
     // Where a stack is drawn now (sliding toward its hex, or lunging at a target).
     QPointF drawnAt(const ViewBattleUnit& u) const {
         if (!m_fx.isEmpty()) {
             const Fx& f = m_fx.first();
+            if (f.type == "move" && f.unit == u.id) {
+                const QPointF from = footprintCentre(u);
+                const QPointF to = footprintCentreAt(f.hex, u.side, u.size);
+                const double t = std::clamp(f.age / f.duration, 0.0, 1.0);
+                const double e = 1 - (1 - t) * (1 - t);  // ease out
+                return from + (to - from) * e;
+            }
             if ((f.type == "attack" || f.type == "retaliate") && f.unit == u.id && m_fxPos.contains(f.target)) {
-                const QPointF from = centre(u.hex), to = fxPos(f.target);
+                const QPointF from = footprintCentre(u), to = fxPos(f.target);
                 const QPointF delta = to - from;
                 const double len = std::hypot(delta.x(), delta.y());
-                // After a move into melee the stack is still drawn at its old hex
-                // until the queue drains. Cap the lunge so it cannot stretch
-                // several hexes across the field at a target it has left behind.
+                // A blow that arrives without a move event can be one state behind;
+                // cap the lunge so it cannot stretch several hexes across the field.
                 const double part = len > 0.0 ? std::min(0.35, radius() / len) : 0.0;
                 return from + delta * (part * std::sin(M_PI * std::clamp(f.age / f.duration, 0.0, 1.0)));
             }
         }
-        const QPointF to = centre(u.hex);
+        const QPointF to = footprintCentre(u);
         const auto it = m_slideFrom.constFind(u.id);
         if (it == m_slideFrom.cend() || m_slide >= 1.0) return to;
         const double t = 1 - (1 - m_slide) * (1 - m_slide);  // ease out
@@ -253,18 +275,33 @@ public:
         }
         const ViewBattleUnit* there = battle.unitAt(h);
         if (there && there->side == battle.yourSide) return Intent::None;  // your own stack: just look
-        if (!there) return battle.reachable.contains(h) ? Intent::Move : Intent::Blocked;
+        if (!there) return moveAnchorFor(h).x >= 0 ? Intent::Move : Intent::Blocked;
         if (battle.shootable.contains(there->id)) return Intent::Shoot;
         if (!battle.attackable.contains(there->id)) return Intent::Blocked;
-        const QPointF c = centre(h);
+        // Already next to the target: attack from here. (Moving to another anchor is
+        // pointless and made morale extra attacks look like a required move.)
+        const QList<core::Pos> targetHexes = there->hexes();
+        if (core::hex::footprintDistance(me->hexes(), targetHexes) == 1) {
+            if (from) *from = me->hex;
+            return Intent::Attack;
+        }
+        // Where the stack could stand to strike (any of its footprint hexes
+        // touching any of the target's), closest in angle to the mouse.
+        QList<core::Pos> candidates;
+        for (const core::Pos n : battle.reachable) {
+            bool touches = false;
+            for (const core::Pos f : core::battleFootprint(n, me->side, me->size))
+                for (const core::Pos t : targetHexes)
+                    if (core::hex::adjacent(f, t)) { touches = true; break; }
+            if (touches) candidates << n;
+        }
+        const QPointF c = footprintCentre(*there);
+        const QPointF toMouse = pt - c;
         double best = 1e18;
         core::Pos bestFrom{-1, -1};
-        for (const core::Pos n : core::hex::neighbours(h)) {
-            const bool canStand = n == me->hex || (battle.reachable.contains(n) && !battle.unitAt(n));
-            if (!canStand) continue;
-            const QPointF dir = centre(n) - c, toMouse = pt - c;
-            // Closest in angle to where the mouse points (ties: no movement).
-            const double d = std::hypot(dir.x() - toMouse.x() * 2, dir.y() - toMouse.y() * 2) - (n == me->hex ? 0.01 : 0);
+        for (const core::Pos n : candidates) {
+            const QPointF dir = footprintCentreAt(n, me->side, me->size) - c;
+            const double d = std::hypot(dir.x() - toMouse.x() * 2, dir.y() - toMouse.y() * 2);
             if (d < best) {
                 best = d;
                 bestFrom = n;
@@ -279,9 +316,10 @@ public:
         strikeFrom = from;
         // The blow lands from the hex we would strike from toward the hovered enemy:
         // turn the sword that way so the cursor shows the direction of the attack.
-        const core::Pos target = hexAt(pt);
-        strikeAngle = (intent == Intent::Attack || intent == Intent::MoveAttack) && from.x >= 0 && target.x >= 0
-                          ? BattleView::attackPointerDegrees(centre(from), centre(target)) : 0;
+        const ViewBattleUnit* me = battle.unit(battle.active);
+        const ViewBattleUnit* target = battle.unitAt(hexAt(pt));
+        strikeAngle = (intent == Intent::Attack || intent == Intent::MoveAttack) && from.x >= 0 && me && target
+                          ? BattleView::attackPointerDegrees(footprintCentreAt(from, me->side, me->size), footprintCentre(*target)) : 0;
     }
     void setSpellAim(bool on, bool enemy) {
         aiming = on;
@@ -341,6 +379,26 @@ public:
         const double r = radius();
         const QPointF o = origin();
         return {o.x() + std::sqrt(3.0) * r * (p.x + 0.5 + 0.5 * (p.y & 1)), o.y() + (r + 1.5 * r * p.y) * kTilt};
+    }
+    // Where a stack of `size` hexes is drawn: the midpoint of its footprint.
+    QPointF footprintCentreAt(core::Pos anchor, int side, int size) const {
+        const QList<core::Pos> hexes = core::battleFootprint(anchor, side, size);
+        QPointF c;
+        for (const core::Pos h : hexes) c += centre(h);
+        return c / std::max(1, static_cast<int>(hexes.size()));
+    }
+    QPointF footprintCentre(const ViewBattleUnit& u) const { return footprintCentreAt(u.hex, u.side, u.size); }
+    double figureRadius(const ViewBattleUnit& u) const { return radius() * (u.size >= 2 ? 1.32 : 1.0); }
+    // The anchor a click on `h` means for the active stack (either hex of its
+    // destination footprint can be clicked; the server wants the anchor).
+    core::Pos moveAnchorFor(core::Pos h) const {
+        if (!battle.myMove() || h.x < 0) return {-1, -1};
+        if (battle.reachable.contains(h)) return h;
+        const ViewBattleUnit* me = battle.unit(battle.active);
+        if (!me) return {-1, -1};
+        for (const core::Pos a : battle.reachable)
+            if (core::battleFootprint(a, me->side, me->size).contains(h)) return a;
+        return {-1, -1};
     }
     core::Pos hexAt(QPointF pt) const {
         core::Pos best{-1, -1};
@@ -601,14 +659,22 @@ protected:
         std::optional<net::timing::Scope> part;
         if (!background) part.emplace("battle lit hexes");
         if (!background) {
-            // Where the active stack can go, and the shooter's range (stamped hexes).
+            // Where the active stack can go (all hexes of its footprint for each
+            // reachable anchor), and the shooter's range (stamped hexes).
+            QSet<core::Pos> reachHexes;
+            if (mine && !aiming) {
+                const ViewBattleUnit* me = battle.unit(battle.active);
+                for (const core::Pos a : battle.reachable)
+                    for (const core::Pos h : me ? core::battleFootprint(a, me->side, me->size) : QList<core::Pos>{a})
+                        reachHexes.insert(h);
+            }
             const QPixmap& reachHex = hexStamp(QColor(255, 240, 160, 70), 0.97, false);
             const QPixmap& rangeHex = hexStamp(enemyRange ? QColor(255, 40, 40, 45) : QColor(80, 150, 255, 40), 0.97, false);
             for (int y = 0; y < battle.height; ++y)
                 for (int x = 0; x < battle.width; ++x) {
                     const core::Pos h{x, y};
-                    if (mine && !aiming && battle.reachable.contains(h)) stamp(h, reachHex);
-                    if (ranger && core::hex::distance(ranger->hex, h) <= ranger->range) stamp(h, rangeHex);
+                    if (reachHexes.contains(h)) stamp(h, reachHex);
+                    if (ranger && core::hex::footprintDistance(ranger->hexes(), {h}) <= ranger->range) stamp(h, rangeHex);
                 }
         }
         for (int y = 0; y < battle.height && background; ++y)
@@ -762,14 +828,18 @@ protected:
             const QPixmap& edgeHex = hexStamp(enemyRange ? QColor(255, 80, 80, 200) : QColor(120, 180, 255, 200), 0.9, true);
             for (int y = 0; y < battle.height; ++y)
                 for (int x = 0; x < battle.width; ++x)
-                    if (core::hex::distance(ranger->hex, {x, y}) == ranger->range) stamp({x, y}, edgeHex);
+                    if (core::hex::footprintDistance(ranger->hexes(), {core::Pos{x, y}}) == ranger->range) stamp({x, y}, edgeHex);
         }
         if (intent == Intent::MoveAttack && strikeFrom.x >= 0 && hover.x >= 0) {
             // Where the stack will stand to strike, and the blow.
+            const ViewBattleUnit* me = battle.unit(battle.active);
+            const int side = me ? me->side : 0, size = me ? me->size : 1;
             p.setPen(QPen(QColor("#ffd84a"), 3));
             p.setBrush(QColor(255, 216, 74, 70));
-            p.drawPath(hexPath(strikeFrom, 0.92));
-            const QPointF a = centre(strikeFrom), b = centre(hover);
+            for (const core::Pos h : core::battleFootprint(strikeFrom, side, size)) p.drawPath(hexPath(h, 0.92));
+            const ViewBattleUnit* target = battle.unitAt(hover);
+            const QPointF a = footprintCentreAt(strikeFrom, side, size);
+            const QPointF b = target ? footprintCentre(*target) : centre(hover);
             p.setPen(QPen(QColor("#ffd84a"), 3, Qt::SolidLine, Qt::RoundCap));
             p.drawLine(a, a + (b - a) * 0.55);
         }
@@ -785,10 +855,16 @@ protected:
             const bool target = mine && u.side != battle.yourSide && (battle.shootable.contains(u.id) || battle.attackable.contains(u.id));
             const core::UnitDef* def = m_content->unit(u.unit);
             const QPointF c = drawnAt(u);
-            art::drawBattleFigure(p, c, r, sideColor[u.side], art::unitKey(u.unit), def ? def->rank : 0, u.count, u.stars, active, target, u.side == 1);
+            const double fr = figureRadius(u);
+            if (u.size >= 2) {  // mark both occupied hexes under the enlarged figure
+                p.setPen(QPen(QColor(255, 255, 255, 60), 1));
+                p.setBrush(QColor(0, 0, 0, 25));
+                for (const core::Pos h : u.hexes()) p.drawPath(hexPath(h, 0.88));
+            }
+            art::drawBattleFigure(p, c, fr, sideColor[u.side], art::unitKey(u.unit), def ? def->rank : 0, u.count, u.stars, active, target, u.side == 1);
             if (u.maxHp > 0 && u.frontHp > 0 && u.frontHp < u.maxHp) {
                 // The front unit is hurt: a small health bar under the base.
-                const QRectF bar(c.x() - r * 0.6, c.y() + r * 0.76, r * 1.2, std::max(3.0, r * 0.12));
+                const QRectF bar(c.x() - fr * 0.6, c.y() + fr * 0.76, fr * 1.2, std::max(3.0, fr * 0.12));
                 p.setPen(QPen(QColor(20, 12, 4), 1));
                 p.setBrush(QColor(40, 20, 20));
                 p.drawRect(bar);
@@ -799,8 +875,8 @@ protected:
             }
             if (u.range > 0) {
                 // A bow badge with the range in hexes (grey when out of arrows).
-                const QPointF b(c.x() + (u.side == 1 ? r * 0.62 : -r * 0.62), c.y() + r * 0.1);  // on the base, away from the count
-                const double br = std::max(6.0, r * 0.3);
+                const QPointF b(c.x() + (u.side == 1 ? fr * 0.62 : -fr * 0.62), c.y() + fr * 0.1);  // on the base, away from the count
+                const double br = std::max(6.0, fr * 0.3);
                 p.setPen(QPen(QColor("#20180c"), 1.2));
                 p.setBrush(u.shots > 0 ? QColor("#2f5d9a") : QColor("#666666"));
                 p.drawEllipse(b, br, br);
@@ -820,18 +896,19 @@ protected:
             const QColor ring = aimEnemy ? QColor(255, 90, 70) : QColor(110, 235, 120);
             for (const ViewBattleUnit& u : battle.units) {
                 if ((u.side != battle.yourSide) != aimEnemy) continue;
-                const QPointF c = drawnAt(u) + QPointF(0, r * 0.42);
-                QRadialGradient glow(c, r);
+                const double fr = figureRadius(u);
+                const QPointF c = drawnAt(u) + QPointF(0, fr * 0.42);
+                QRadialGradient glow(c, fr);
                 glow.setColorAt(0, QColor(ring.red(), ring.green(), ring.blue(), 90));
                 glow.setColorAt(1, QColor(ring.red(), ring.green(), ring.blue(), 0));
                 p.setPen(Qt::NoPen);
                 p.setBrush(glow);
-                p.drawEllipse(c, r, r * 0.5);
+                p.drawEllipse(c, fr, fr * 0.5);
                 p.setBrush(Qt::NoBrush);
-                p.setPen(QPen(ring, std::max(2.0, r * 0.09)));
-                p.drawEllipse(c, r * 0.78, r * 0.33);
+                p.setPen(QPen(ring, std::max(2.0, fr * 0.09)));
+                p.drawEllipse(c, fr * 0.78, fr * 0.33);
                 p.setPen(QPen(QColor(ring.red(), ring.green(), ring.blue(), 160), 1.2, Qt::DashLine));
-                p.drawEllipse(c, r * 0.95, r * 0.42);
+                p.drawEllipse(c, fr * 0.95, fr * 0.42);
             }
         }
         part.reset();
@@ -938,8 +1015,9 @@ protected:
         // Stacks wiped out fade; losses float up.
         for (const Ghost& g : m_ghosts) {
             const core::UnitDef* def = m_content->unit(g.unit.unit);
+            const double fr = figureRadius(g.unit);
             p.setOpacity(std::max(0.0, 1.0 - g.age / 0.7));
-            art::drawBattleFigure(p, centre(g.unit.hex) + QPointF(0, r * g.age * 0.4), r, sideColor[g.unit.side], art::unitKey(g.unit.unit),
+            art::drawBattleFigure(p, footprintCentre(g.unit) + QPointF(0, fr * g.age * 0.4), fr, sideColor[g.unit.side], art::unitKey(g.unit.unit),
                                   def ? def->rank : 0, 0, 0, false, false, g.unit.side == 1);
         }
         p.setOpacity(1.0);
@@ -1014,7 +1092,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent* e) override {
         const core::Pos h = hexAt(e->position());
         updateIntent(e->position());
-        if (h.x >= 0 && clicked) clicked(h, intent == Intent::MoveAttack || intent == Intent::Attack ? strikeFrom : core::Pos{-1, -1});
+        const core::Pos anchor = intent == Intent::Move ? moveAnchorFor(h) : h;
+        if (h.x >= 0 && clicked) clicked(anchor, intent == Intent::MoveAttack || intent == Intent::Attack ? strikeFrom : core::Pos{-1, -1});
     }
 
 private:

@@ -67,7 +67,7 @@ play_to_get_debug: play
 	  QT_LOGGING_RULES="$${QT_LOGGING_RULES:-kot.*.debug=true}" ./$(PLAY_BUILD_DIR)/bin/kot_client 2>&1 | tee "$$log"'
 
 play:
-	$(CMAKE) -S . -B $(PLAY_BUILD_DIR) -G $(GENERATOR) -DCMAKE_BUILD_TYPE=RelWithDebInfo
+	$(CMAKE) -S . -B $(PLAY_BUILD_DIR) -G $(GENERATOR) -DCMAKE_BUILD_TYPE=RelWithDebInfo -DKOT_BUILD_TESTS=OFF
 	$(CMAKE) --build $(PLAY_BUILD_DIR) -j$(JOBS)
 
 release:

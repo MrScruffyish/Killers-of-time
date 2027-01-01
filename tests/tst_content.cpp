@@ -92,6 +92,15 @@ private slots:
         QVERIFY(reg.unit(U("battle_snail"))->battleSpeed < reg.unit(U("armoured_eagle"))->battleSpeed);
         QVERIFY(reg.unit(U("armoured_eagle"))->has(Ability::Flying));
         QCOMPARE(reg.unit(U("archer"))->range, 5);
+        QCOMPARE(reg.unit(U("militia"))->size, 1);
+        QCOMPARE(reg.unit(U("earth_titan"))->size, 2);
+        int bigUnits = 0;
+        for (const UnitDef& u : reg.units()) {
+            QVERIFY(u.size == 1 || u.size == 2);
+            bigUnits += u.size == 2;
+            if (u.size == 2) QVERIFY(!u.has(Ability::SiegeEngine));
+        }
+        QVERIFY(bigUnits >= 5);
         QCOMPARE(reg.unit(U("militia"))->mapSpeed, reg.unit(U("militia"))->battleSpeed);  // derived
         QCOMPARE(reg.unit(U("armoured_eagle"))->mapSpeed, 10);                          // explicit
         QCOMPARE(reg.unit(U("militia"))->cost.value(R("gold")), 20);
@@ -124,6 +133,26 @@ private slots:
         QStringList errors;
         QVERIFY2(reg.loadFromDirectory(tmp.path(), &errors), qPrintable(errors.join("\n")));
         QCOMPARE(reg.units().size(), 1);
+        QCOMPARE(reg.unit(U("militia"))->size, 1);
+    }
+
+    void unitSizeIsOneOrTwoAndNotOnSiegeEngines() {
+        QTemporaryDir tmp;
+        writeValidData(tmp.path());
+        const QString base = QString::fromLatin1(kMilitia);
+        const QString withSize = QStringLiteral("\"battleSpeed\":4,\"size\":2");
+        writeFile(tmp.path(), "units/militia.json", QString(base).replace("\"battleSpeed\":4", withSize));
+        {
+            ContentRegistry reg;
+            QStringList errors;
+            QVERIFY2(reg.loadFromDirectory(tmp.path(), &errors), qPrintable(errors.join("\n")));
+            QCOMPARE(reg.unit(U("militia"))->size, 2);
+        }
+        writeFile(tmp.path(), "units/militia.json", QString(base).replace("\"battleSpeed\":4", "\"battleSpeed\":4,\"size\":3"));
+        expectError(tmp.path(), "size");
+        writeFile(tmp.path(), "units/militia.json",
+                  QString(base).replace("\"battleSpeed\":4", "\"battleSpeed\":4,\"size\":2,\"abilities\":[\"siege_engine\"]"));
+        expectError(tmp.path(), "siege engine cannot occupy two hexes");
     }
 
     void missingFile() {

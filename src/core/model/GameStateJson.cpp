@@ -261,11 +261,24 @@ QJsonObject GameState::toJson(const ContentRegistry& content, IdStyle style) con
         static const char* names[] = {"conquest", "town", "gold", "days", "slayMonster", "findArtifact", "exploreMap"};
         QJsonObject v{{"type", names[static_cast<int>(m_victory.type)]}};
         if (m_victory.town.isValid()) v.insert("town", static_cast<int>(m_victory.town.value()));
+        if (m_victory.defenderTeam.isValid()) v.insert("defenderTeam", static_cast<int>(m_victory.defenderTeam.value()));
+        if (m_victory.claimerTeam.isValid()) v.insert("claimerTeam", static_cast<int>(m_victory.claimerTeam.value()));
         if (m_victory.amount) v.insert("amount", m_victory.amount);
         if (m_victory.targetArmy.isValid()) v.insert("army", static_cast<int>(m_victory.targetArmy.value()));
         if (m_victory.slayerTeam.isValid()) v.insert("slayerTeam", static_cast<int>(m_victory.slayerTeam.value()));
         if (m_victory.targetArtifact.isValid()) v.insert("artifact", ids.artifact(m_victory.targetArtifact));
         root.insert("victory", v);
+    }
+    if (!m_campaignId.isEmpty()) {
+        QJsonObject c;
+        c.insert("id", m_campaignId);
+        c.insert("chapter", m_campaignChapter);
+        c.insert("chapters", m_campaignChapters);
+        c.insert("name", m_campaignName);
+        if (m_campaignPlayer.isValid()) c.insert("player", static_cast<int>(m_campaignPlayer.value()));
+        if (!m_campaignResult.isEmpty()) c.insert("result", m_campaignResult);
+        if (m_campaignRecorded) c.insert("recorded", true);
+        root.insert("campaign", c);
     }
     root.insert("nextId", static_cast<int>(m_nextId));
     root.insert("currentIndex", m_currentIndex);
@@ -548,11 +561,26 @@ bool GameState::fromJson(const QJsonObject& json, const ContentRegistry& content
         if (!content.weekEvent(gs.m_weekEvent)) errs << QStringLiteral("save: unknown week event");
     }
     if (top.has("history")) gs.m_history = top.requireArray("history");
+    if (top.has("campaign")) {
+        JsonReader c(top.requireObject("campaign"), QStringLiteral("save.campaign"), &errs);
+        gs.m_campaignId = c.requireString("id");
+        gs.m_campaignChapter = c.requireInt("chapter", 0, 100000);
+        gs.m_campaignChapters = c.requireInt("chapters", 0, 100000);
+        gs.m_campaignName = c.optionalString("name", gs.m_campaignId);
+        gs.m_campaignPlayer = PlayerId(static_cast<quint32>(c.optionalInt("player", 0, 0, kMaxId)));
+        gs.m_campaignResult = c.optionalString("result");
+        if (!gs.m_campaignResult.isEmpty() && gs.m_campaignResult != QLatin1String("won") && gs.m_campaignResult != QLatin1String("lost"))
+            c.addError(QStringLiteral("result must be won or lost"));
+        gs.m_campaignRecorded = c.optionalBool("recorded", !gs.m_campaignResult.isEmpty());
+        c.finish();
+    }
     const QJsonObject victoryObj = top.has("victory") ? top.requireObject("victory") : QJsonObject();
     if (!victoryObj.isEmpty()) {
         JsonReader vr(victoryObj, QStringLiteral("save.victory"), &errs);
         const QString type = vr.requireString("type");
         gs.m_victory.town = TownId(static_cast<quint32>(vr.optionalInt("town", 0, 0, kMaxId)));
+        gs.m_victory.defenderTeam = TeamId(static_cast<quint32>(vr.optionalInt("defenderTeam", 0, 0, kMaxId)));
+        gs.m_victory.claimerTeam = TeamId(static_cast<quint32>(vr.optionalInt("claimerTeam", 0, 0, kMaxId)));
         gs.m_victory.amount = vr.optionalInt("amount", 0, 0, 1000000000);
         gs.m_victory.targetArmy = ArmyId(static_cast<quint32>(vr.optionalInt("army", 0, 0, kMaxId)));
         gs.m_victory.slayerTeam = TeamId(static_cast<quint32>(vr.optionalInt("slayerTeam", 0, 0, kMaxId)));

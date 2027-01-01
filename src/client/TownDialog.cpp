@@ -583,13 +583,15 @@ void TownDialog::rebuild() {
             table->setCellWidget(row, 3, count);
             auto* button = new QPushButton(tr("Recruit"));
             button->setObjectName(QStringLiteral("recruit_%1").arg(art::unitKey(rc.unit)));
+            button->setToolTip(tr("Buy as many as you can afford, up to the number chosen"));
             button->setEnabled(myTurn && rc.available > 0);
             const core::UnitTypeId unit = rc.unit;
             const int tid = town->id;
             connect(button, &QPushButton::clicked, this, [=, this]() {
                 if (count->value() > 0)
-                    send("recruit", {{"town", tid}, {"unit", unit.index()}, {"count", count->value()}},
-                         tr("Recruit %1 x %2").arg(count->value()).arg(unitName(unit)));
+                    send("recruit", {{"town", tid}, {"unit", unit.index()}, {"count", count->value()},
+                                     {"max", true}},
+                         tr("Recruit %1").arg(unitName(unit)));
             });
             table->setCellWidget(row, 4, button);
             ++row;
@@ -612,7 +614,13 @@ void TownDialog::rebuild() {
                                            ? tr("Buy all units here (trading spare resources if needed)")
                                            : tr("Buy all units here"), page);
         buyAll->setObjectName("buyAllHere");
-        buyAll->setEnabled(myTurn);
+        const int waitingToBuy = [&]() {
+            int n = 0;
+            for (const RecruitChoice& rc : town->recruitOptions) n += rc.available;
+            return n;
+        }();
+        buyAll->setVisible(waitingToBuy > 0);
+        buyAll->setEnabled(myTurn && waitingToBuy > 0);
         const int tid = town->id;
         connect(buyAll, &QPushButton::clicked, this, [=, this]() {
             send("buy_all_units", {{"town", tid}, {"useTrade", true}}, tr("Buy all units in %1").arg(town->name));
